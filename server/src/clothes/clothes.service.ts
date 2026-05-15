@@ -65,7 +65,7 @@ export class ClothesService {
 5. style_tags: 风格标签数组，从以下选取: ["休闲","正式","运动","街头","优雅","甜美","复古","简约"]
 6. description: 对衣物的详细英文描述，用于AI生成白底商品图，需包含: 类型、颜色、材质感、领型/袖型、图案/纹理、款式细节等，例如: "A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns"
 
-只返回JSON，不要其他内容。格式如下：
+重要：只返回一个JSON对象，不要返回数组。只返回JSON，不要其他内容。格式如下：
 {"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"],"description":"A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns"}`;
 
     const messages = [
@@ -89,21 +89,58 @@ export class ClothesService {
 
       console.log('AI识别原始结果:', response.content);
 
-      // 解析JSON
+      // 解析JSON - LLM可能返回 {..} 或 [..] 或 包含markdown代码块的格式
       let jsonStr = response.content.trim();
-      const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        jsonStr = jsonMatch[0];
+      // 移除markdown代码块
+      jsonStr = jsonStr.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+
+      // 尝试提取JSON对象或数组
+      let parsed: any = null;
+
+      // 先尝试直接解析
+      try {
+        parsed = JSON.parse(jsonStr);
+        // 如果解析结果是数组，取第一个元素
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          parsed = parsed[0];
+        }
+      } catch {
+        // 尝试提取第一个JSON对象
+        const objectMatch = jsonStr.match(/\{[\s\S]*\}/);
+        if (objectMatch) {
+          try {
+            parsed = JSON.parse(objectMatch[0]);
+          } catch {
+            // 尝试提取JSON数组并取第一个元素
+            const arrayMatch = jsonStr.match(/\[[\s\S]*\]/);
+            if (arrayMatch) {
+              try {
+                const arr = JSON.parse(arrayMatch[0]);
+                if (Array.isArray(arr) && arr.length > 0) {
+                  parsed = arr[0];
+                }
+              } catch {
+                // 解析完全失败
+              }
+            }
+          }
+        }
       }
 
-      const result = JSON.parse(jsonStr);
+      if (!parsed) {
+        console.error('AI识别结果解析失败，原始内容:', response.content);
+        throw new Error('AI识别结果解析失败');
+      }
+
+      const result = parsed;
+      console.log('AI识别解析结果:', JSON.stringify(result));
 
       return {
         category: result.category || 'top',
         name: result.name || '未识别衣物',
-        color_tags: result.color_tags || [],
-        season_tags: result.season_tags || [],
-        style_tags: result.style_tags || [],
+        color_tags: Array.isArray(result.color_tags) ? result.color_tags : [],
+        season_tags: Array.isArray(result.season_tags) ? result.season_tags : [],
+        style_tags: Array.isArray(result.style_tags) ? result.style_tags : [],
         description: result.description || '',
       };
     } catch (error) {

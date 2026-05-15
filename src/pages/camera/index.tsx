@@ -83,6 +83,8 @@ export default function CameraPage() {
         // 2. AI识别（含详细描述）
         setRecognizing(true)
         let recognizedDesc = ''
+        let recognizedCategory = ''
+        let recognizedName = ''
         try {
           const recRes = await Network.request({
             url: '/api/clothes/recognize',
@@ -93,8 +95,10 @@ export default function CameraPage() {
           if (recRes.data?.code === 200 && recRes.data?.data) {
             const result = recRes.data.data
             setAiResult(result)
-            setCategory(result.category || '')
-            setName(result.name || '')
+            recognizedCategory = result.category || 'top'
+            recognizedName = result.name || ''
+            setCategory(recognizedCategory)
+            setName(recognizedName)
             setColorTags(result.color_tags || [])
             setSeasonTags(result.season_tags || [])
             setStyleTags(result.style_tags || [])
@@ -107,8 +111,12 @@ export default function CameraPage() {
           setRecognizing(false)
         }
 
-        // 3. 生成白底商品图（基于AI描述）
-        await generateProductImage(recognizedDesc, category || 'top', name || '')
+        // 3. 生成白底商品图（基于AI识别结果，使用即时变量而非state）
+        if (recognizedDesc || recognizedName) {
+          await generateProductImage(recognizedDesc, recognizedCategory || 'top', recognizedName)
+        } else {
+          console.log('AI识别无描述，跳过白底图生成')
+        }
       } else {
         Taro.showToast({ title: '上传失败', icon: 'none' })
       }
