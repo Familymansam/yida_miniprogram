@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { S3Storage } from 'coze-coding-dev-sdk';
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { S3Storage, LLMClient, Config, ImageGenerationClient, HeaderUtils } from 'coze-coding-dev-sdk';
+import axios from 'axios';
 
 const CATEGORY_LABELS: Record<string, string> = {
   top: '上装',
@@ -51,6 +51,7 @@ export class ClothesService {
     color_tags: string[];
     season_tags: string[];
     style_tags: string[];
+    description: string;
   }> {
     const config = new Config();
     const client = new LLMClient(config);
@@ -62,9 +63,10 @@ export class ClothesService {
 3. color_tags: 颜色标签数组，从以下选取: ["黑","白","灰","红","蓝","绿","黄","棕","粉","紫","米","卡其"]
 4. season_tags: 季节标签数组，从以下选取: ["春","夏","秋","冬","四季"]
 5. style_tags: 风格标签数组，从以下选取: ["休闲","正式","运动","街头","优雅","甜美","复古","简约"]
+6. description: 对衣物的详细英文描述，用于AI生成白底商品图，需包含: 类型、颜色、材质感、领型/袖型、图案/纹理、款式细节等，例如: "A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns"
 
 只返回JSON，不要其他内容。格式如下：
-{"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"]}`;
+{"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"],"description":"A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns"}`;
 
     const messages = [
       {
@@ -102,6 +104,7 @@ export class ClothesService {
         color_tags: result.color_tags || [],
         season_tags: result.season_tags || [],
         style_tags: result.style_tags || [],
+        description: result.description || '',
       };
     } catch (error) {
       console.error('AI识别失败:', error);
@@ -111,6 +114,7 @@ export class ClothesService {
         color_tags: [],
         season_tags: [],
         style_tags: [],
+        description: '',
       };
     }
   }
@@ -242,6 +246,59 @@ export class ClothesService {
     });
 
     return { total, by_category: byCategory };
+  }
+
+  async generateProductImage(
+    description: string,
+    category: string,
+    name: string,
+    headers?: Record<string, string>,
+  ): Promise<{ url: string; key: string }> {
+    const categoryLabel = CATEGORY_LABELS[category] || '衣物';
+    const clothingDesc = description || `${name || categoryLabel}`;
+    const prompt = `Professional e-commerce product photography of ${clothingDesc}, displayed on a pure clean white background, studio soft lighting, no shadows, high-end fashion product shot, centered composition, clean and minimal aesthetic, flat lay style, crisp details, professional catalog photo`;
+
+    console.log('生成白底图 - prompt:', prompt);
+
+    const config = new Config();
+    const customHeaders = headers || {};
+    const client = new ImageGenerationClient(config, customHeaders);
+
+    const response = await client.generate({
+      prompt,
+      size: '2K',
+      watermark: false,
+    });
+
+    const helper = client.getResponseHelper(response);
+
+    if (!helper.success || !helper.imageUrls?.[0]) {
+      console.error('白底图生成失败:', helper.errorMessages);
+      throw new Error(`白底图生成失败: ${helper.errorMessages.join(', ')}`);
+    }
+
+    const generatedUrl = helper.imageUrls[0];
+    console.log('白底图生成成功 - URL:', generatedUrl);
+
+    // 下载生成的图片并重新上传到我们的TOS存储，确保URL持久可用
+    const imageResponse = await axios.get(generatedUrl, { responseType: 'arraybuffer' });
+    const imageBuffer = Buffer.from(imageResponse.data);
+    const fileName = `clothes/product_${Date.now()}_${category}.png`;
+    const contentType = 'image/png';
+
+    const key = await this.storage.uploadFile({
+      fileContent: imageBuffer,
+      fileName,
+      contentType,
+    });
+
+    const url = await this.storage.generatePresignedUrl({
+      key,
+      expireTime: 86400 * 30,
+    });
+
+    console.log('白底图上传成功 - Key:', key, 'URL:', url);
+    return { url, key };
   }
 
   async getAllClothes() {

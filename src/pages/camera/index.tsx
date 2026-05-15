@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Camera, Loader, Check, X } from 'lucide-react-taro'
+import { Camera, Loader, Check, X, Sparkles } from 'lucide-react-taro'
 import { Network } from '@/network'
 
 const CATEGORIES = [
@@ -28,12 +28,15 @@ interface AiResult {
   color_tags: string[]
   season_tags: string[]
   style_tags: string[]
+  description: string
 }
 
 export default function CameraPage() {
+  const [originalImageUrl, setOriginalImageUrl] = useState('')
   const [imageUrl, setImageUrl] = useState('')
   const [uploading, setUploading] = useState(false)
   const [recognizing, setRecognizing] = useState(false)
+  const [generatingProduct, setGeneratingProduct] = useState(false)
   const [aiResult, setAiResult] = useState<AiResult | null>(null)
   const [category, setCategory] = useState('')
   const [name, setName] = useState('')
@@ -71,15 +74,20 @@ export default function CameraPage() {
       console.log('上传图片响应:', uploadRes.data)
       const uploadData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
       if (uploadData?.code === 200 && uploadData?.data) {
-        setImageUrl(uploadData.data.url)
-        setImageKey(uploadData.data.key || '')
-        // 2. AI识别
+        const uploadedUrl = uploadData.data.url
+        const uploadedKey = uploadData.data.key || ''
+        setOriginalImageUrl(uploadedUrl)
+        setImageUrl(uploadedUrl)
+        setImageKey(uploadedKey)
+
+        // 2. AI识别（含详细描述）
         setRecognizing(true)
+        let recognizedDesc = ''
         try {
           const recRes = await Network.request({
             url: '/api/clothes/recognize',
             method: 'POST',
-            data: { image_url: uploadData.data.url },
+            data: { image_url: uploadedUrl },
           })
           console.log('AI识别响应:', recRes.data)
           if (recRes.data?.code === 200 && recRes.data?.data) {
@@ -90,6 +98,7 @@ export default function CameraPage() {
             setColorTags(result.color_tags || [])
             setSeasonTags(result.season_tags || [])
             setStyleTags(result.style_tags || [])
+            recognizedDesc = result.description || ''
           }
         } catch (err) {
           console.error('AI识别失败:', err)
@@ -97,6 +106,9 @@ export default function CameraPage() {
         } finally {
           setRecognizing(false)
         }
+
+        // 3. 生成白底商品图（基于AI描述）
+        await generateProductImage(recognizedDesc, category || 'top', name || '')
       } else {
         Taro.showToast({ title: '上传失败', icon: 'none' })
       }
@@ -106,6 +118,33 @@ export default function CameraPage() {
     } finally {
       setUploading(false)
     }
+  }
+
+  const generateProductImage = async (description: string, cat: string, itemName: string) => {
+    setGeneratingProduct(true)
+    try {
+      const res = await Network.request({
+        url: '/api/clothes/product-image',
+        method: 'POST',
+        data: { description, category: cat, name: itemName },
+      })
+      console.log('白底图生成响应:', res.data)
+      if (res.data?.code === 200 && res.data?.data) {
+        setImageUrl(res.data.data.url)
+        setImageKey(res.data.data.key || '')
+        Taro.showToast({ title: '白底图生成成功', icon: 'success' })
+      }
+    } catch (err) {
+      console.error('白底图生成失败:', err)
+      Taro.showToast({ title: '白底图生成失败，使用原图', icon: 'none' })
+    } finally {
+      setGeneratingProduct(false)
+    }
+  }
+
+  const handleRegenerateProduct = () => {
+    const desc = aiResult?.description || ''
+    generateProductImage(desc, category, name)
   }
 
   const toggleTag = (tag: string, currentTags: string[], setTags: (t: string[]) => void) => {
@@ -156,47 +195,54 @@ export default function CameraPage() {
     }
   }
 
+  const resetForm = () => {
+    setOriginalImageUrl('')
+    setImageUrl('')
+    setImageKey('')
+    setAiResult(null)
+    setCategory('')
+    setName('')
+    setColorTags([])
+    setSeasonTags([])
+    setStyleTags([])
+    setBrand('')
+  }
+
   return (
     <View className="min-h-screen bg-slate-50">
       {/* 拍照区域 */}
       <View className="px-4 pt-4">
-        {!imageUrl ? (
+        {!imageUrl && !uploading ? (
           <Card
             className="bg-white border-2 border-dashed border-slate-300 cursor-pointer"
             onClick={handleTakePhoto}
           >
             <CardContent className="flex flex-col items-center justify-center py-12">
-              {uploading ? (
-                <>
-                  <Loader size={40} color="#F97316" className="animate-spin" />
-                  <Text className="block text-sm text-slate-500 mt-3">上传中...</Text>
-                </>
-              ) : (
-                <>
-                  <Camera size={40} color="#94A3B8" />
-                  <Text className="block text-sm text-slate-500 mt-3">点击拍照或从相册选择</Text>
-                </>
-              )}
+              <Camera size={40} color="#94A3B8" />
+              <Text className="block text-sm text-slate-500 mt-3">点击拍照或从相册选择</Text>
             </CardContent>
           </Card>
         ) : (
           <View className="relative">
             <Image src={imageUrl} className="w-full aspect-square rounded-xl" mode="aspectFill" />
+            {/* 删除按钮 */}
             <View
               className="absolute top-2 right-2 bg-black bg-opacity-40 rounded-full p-1"
-              onClick={() => {
-                setImageUrl('')
-                setImageKey('')
-                setAiResult(null)
-                setCategory('')
-                setName('')
-                setColorTags([])
-                setSeasonTags([])
-                setStyleTags([])
-              }}
+              onClick={resetForm}
             >
               <X size={16} color="#FFFFFF" />
             </View>
+            {/* 白底图生成中覆盖层 */}
+            {generatingProduct && (
+              <View className="absolute inset-0 bg-black bg-opacity-50 rounded-xl flex items-center justify-center">
+                <View className="flex flex-col items-center">
+                  <Sparkles size={32} color="#F97316" className="animate-pulse" />
+                  <Text className="block text-white text-sm mt-2">AI生成白底商品图...</Text>
+                  <Text className="block text-white text-xs mt-1 opacity-70">让衣橱更整洁</Text>
+                </View>
+              </View>
+            )}
+            {/* AI识别中覆盖层 */}
             {recognizing && (
               <View className="absolute inset-0 bg-black bg-opacity-30 rounded-xl flex items-center justify-center">
                 <View className="flex flex-col items-center">
@@ -205,6 +251,33 @@ export default function CameraPage() {
                 </View>
               </View>
             )}
+            {/* 上传中覆盖层 */}
+            {uploading && !recognizing && !generatingProduct && (
+              <View className="absolute inset-0 bg-black bg-opacity-30 rounded-xl flex items-center justify-center">
+                <View className="flex flex-col items-center">
+                  <Loader size={32} color="#FFFFFF" className="animate-spin" />
+                  <Text className="block text-white text-sm mt-2">上传中...</Text>
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+
+        {/* 重新生成白底图按钮 */}
+        {imageUrl && !generatingProduct && !recognizing && !uploading && (
+          <View className="mt-2 flex flex-row items-center justify-between">
+            <Text className="block text-xs text-slate-400">
+              {originalImageUrl !== imageUrl ? '已生成白底商品图' : '原始照片'}
+            </Text>
+            <View
+              className="flex flex-row items-center gap-1 bg-orange-50 px-3 py-1 rounded-full"
+              onClick={handleRegenerateProduct}
+            >
+              <Sparkles size={12} color="#F97316" />
+              <Text className="block text-xs text-orange-500">
+                {originalImageUrl !== imageUrl ? '重新生成白底图' : '生成白底图'}
+              </Text>
+            </View>
           </View>
         )}
       </View>
@@ -319,7 +392,7 @@ export default function CameraPage() {
           <Button
             className="w-full bg-orange-500 text-white rounded-xl py-3 mb-6"
             onClick={handleSave}
-            disabled={saving || !category}
+            disabled={saving || generatingProduct || !category}
           >
             {saving ? '保存中...' : '保存到衣橱'}
           </Button>

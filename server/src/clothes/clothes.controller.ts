@@ -10,9 +10,11 @@ import {
   UseInterceptors,
   HttpCode,
   ParseIntPipe,
+  Req,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ClothesService } from './clothes.service';
+import { HeaderUtils } from 'coze-coding-dev-sdk';
 
 @Controller('clothes')
 export class ClothesController {
@@ -43,6 +45,27 @@ export class ClothesController {
     const result = await this.clothesService.recognizeClothes(body.image_url);
     console.log('AI识别结果:', JSON.stringify(result));
     return { code: 200, msg: 'success', data: result };
+  }
+
+  @Post('product-image')
+  @HttpCode(200)
+  async generateProductImage(
+    @Body() body: { description: string; category: string; name: string },
+    @Req() req: any,
+  ) {
+    console.log('生成白底图请求 - category:', body.category, 'name:', body.name, 'description:', body.description?.substring(0, 100));
+    if (!body.description && !body.name) {
+      return { code: 400, msg: '请提供衣物描述或名称', data: null };
+    }
+
+    const customHeaders = HeaderUtils.extractForwardHeaders(req.headers as Record<string, string>);
+    const result = await this.clothesService.generateProductImage(
+      body.description || '',
+      body.category || 'top',
+      body.name || '',
+      customHeaders,
+    );
+    return { code: 200, msg: 'success', data: { url: result.url, key: result.key } };
   }
 
   @Post()
