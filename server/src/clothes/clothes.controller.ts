@@ -102,7 +102,63 @@ export class ClothesController {
     return { code: 200, msg: 'success', data: result };
   }
 
-  @Get()
+  @Post('batch')
+  @HttpCode(200)
+  async batchCreateClothes(
+    @Body()
+    body: {
+      items: {
+        name: string;
+        category: string;
+        image_url: string;
+        image_key?: string;
+        color_tags: string[];
+        season_tags: string[];
+        style_tags: string[];
+        brand: string;
+      }[];
+    },
+  ) {
+    console.log('批量创建衣物请求:', JSON.stringify(body));
+    if (!body.items || !Array.isArray(body.items) || body.items.length === 0) {
+      return { code: 400, msg: '请提供衣物列表', data: null };
+    }
+
+    const results: any[] = [];
+    const errors: { index: number; msg: string }[] = [];    
+
+    for (let i = 0; i < body.items.length; i++) {
+      const item = body.items[i];
+      try {
+        if (!item.name || !item.category || !item.image_url) {
+          errors.push({ index: i, msg: '缺少必填字段' });
+          continue;
+        }
+        const result = await this.clothesService.createClothes({
+          name: item.name,
+          category: item.category,
+          image_url: item.image_url,
+          image_key: item.image_key || '',
+          color_tags: item.color_tags || [],
+          season_tags: item.season_tags || [],
+          style_tags: item.style_tags || [],
+          brand: item.brand || '',
+        });
+        results.push(result);
+      } catch (err: any) {
+        console.error(`批量创建第${i}件衣物失败:`, err);
+        errors.push({ index: i, msg: err.message || '创建失败' });
+      }
+    }
+
+    return {
+      code: 200,
+      msg: 'success',
+      data: { created: results, errors, total: body.items.length },
+    };
+  }
+
+  @Get()    
   async getClothes(@Query('category') category: string) {
     console.log('查询衣物请求 - category:', category);
     if (!category) {

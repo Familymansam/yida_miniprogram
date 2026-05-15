@@ -52,21 +52,31 @@ export class ClothesService {
     season_tags: string[];
     style_tags: string[];
     description: string;
-  }> {
+  }[]> {
     const config = new Config();
     const client = new LLMClient(config);
 
-    const prompt = `你是一个服装识别专家。请根据图片识别这件衣物的信息，返回JSON格式。
-要求：
-1. category: 品类，只能是以下之一: top(上装), bottom(下装), outerwear(外套), shoes(鞋子), bag(包袋), accessory(配饰)
-2. name: 衣物名称，简短描述，如"白色圆领T恤"
-3. color_tags: 颜色标签数组，从以下选取: ["黑","白","灰","红","蓝","绿","黄","棕","粉","紫","米","卡其"]
-4. season_tags: 季节标签数组，从以下选取: ["春","夏","秋","冬","四季"]
-5. style_tags: 风格标签数组，从以下选取: ["休闲","正式","运动","街头","优雅","甜美","复古","简约"]
-6. description: 对衣物的详细英文描述，用于AI生成白底商品图，需包含: 类型、颜色、材质感、领型/袖型、图案/纹理、款式细节等，例如: "A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns"
+    const prompt = `你是一个专业的服装视觉识别系统。请仔细查看这张图片，识别其中所有独立的服饰单品。
 
-重要：只返回一个JSON对象，不要返回数组。只返回JSON，不要其他内容。格式如下：
-{"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"],"description":"A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns"}`;
+关键要求：
+1. 如果图片中包含多件衣物（如人物穿着的上装+下装、多件叠放、多个人物等），请分别识别每一件独立的服饰单品
+2. 返回JSON数组格式，每个元素代表一件衣物
+3. 只返回JSON数组，不要其他内容（不要markdown代码块，不要解释文字）
+4. 如果没有衣物，返回空数组 []
+
+每个衣物对象包含以下字段：
+- category: 品类，只能是以下之一: top(上装), bottom(下装), outerwear(外套), shoes(鞋子), bag(包袋), accessory(配饰)
+- name: 衣物名称，简短描述，如"白色圆领T恤"
+- color_tags: 颜色标签数组，从以下选取: ["黑","白","灰","红","蓝","绿","黄","棕","粉","紫","米","卡其"]
+- season_tags: 季节标签数组，从以下选取: ["春","夏","秋","冬","四季"]
+- style_tags: 风格标签数组，从以下选取: ["休闲","正式","运动","街头","优雅","甜美","复古","简约"]
+- description: 对衣物的详细英文描述，用于AI生成白底商品图，必须包含: 类型、颜色、材质感、领型/袖型/裤型、图案/纹理、版型细节、长度等，例如: "A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns, regular fit"
+
+示例返回格式：
+[
+  {"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"],"description":"A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns, regular fit"},
+  {"category":"bottom","name":"蓝色牛仔短裤","color_tags":["蓝"],"season_tags":["夏"],"style_tags":["休闲","街头"],"description":"Blue denim shorts with distressed details, mid-rise waist, frayed hem, classic five-pocket design, relaxed fit"}
+]`;
 
     const messages = [
       {
@@ -89,70 +99,82 @@ export class ClothesService {
 
       console.log('AI识别原始结果:', response.content);
 
-      // 解析JSON - LLM可能返回 {..} 或 [..] 或 包含markdown代码块的格式
+      // 解析JSON - LLM可能返回数组或包含markdown代码块的格式
       let jsonStr = response.content.trim();
       // 移除markdown代码块
       jsonStr = jsonStr.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
 
-      // 尝试提取JSON对象或数组
-      let parsed: any = null;
+      let parsedItems: any[] = [];
 
       // 先尝试直接解析
       try {
-        parsed = JSON.parse(jsonStr);
-        // 如果解析结果是数组，取第一个元素
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          parsed = parsed[0];
+        const parsed = JSON.parse(jsonStr);
+        if (Array.isArray(parsed)) {
+          parsedItems = parsed;
+        } else if (parsed && typeof parsed === 'object') {
+          // 如果是单个对象，包装为数组
+          parsedItems = [parsed];
         }
       } catch {
-        // 尝试提取第一个JSON对象
-        const objectMatch = jsonStr.match(/\{[\s\S]*\}/);
-        if (objectMatch) {
+        // 尝试提取JSON数组
+        const arrayMatch = jsonStr.match(/\[[\s\S]*\]/);
+        if (arrayMatch) {
           try {
-            parsed = JSON.parse(objectMatch[0]);
+            const arr = JSON.parse(arrayMatch[0]);
+            if (Array.isArray(arr)) {
+              parsedItems = arr;
+            }
           } catch {
-            // 尝试提取JSON数组并取第一个元素
-            const arrayMatch = jsonStr.match(/\[[\s\S]*\]/);
-            if (arrayMatch) {
+            // 尝试提取单个JSON对象
+            const objectMatch = jsonStr.match(/\{[\s\S]*\}/);
+            if (objectMatch) {
               try {
-                const arr = JSON.parse(arrayMatch[0]);
-                if (Array.isArray(arr) && arr.length > 0) {
-                  parsed = arr[0];
+                const obj = JSON.parse(objectMatch[0]);
+                if (obj && typeof obj === 'object') {
+                  parsedItems = [obj];
                 }
               } catch {
                 // 解析完全失败
               }
             }
           }
+        } else {
+          // 尝试提取单个JSON对象
+          const objectMatch = jsonStr.match(/\{[\s\S]*\}/);
+          if (objectMatch) {
+            try {
+              const obj = JSON.parse(objectMatch[0]);
+              if (obj && typeof obj === 'object') {
+                parsedItems = [obj];
+              }
+            } catch {
+              // 解析完全失败
+            }
+          }
         }
       }
 
-      if (!parsed) {
+      if (parsedItems.length === 0) {
         console.error('AI识别结果解析失败，原始内容:', response.content);
         throw new Error('AI识别结果解析失败');
       }
 
-      const result = parsed;
-      console.log('AI识别解析结果:', JSON.stringify(result));
+      console.log('AI识别解析结果:', JSON.stringify(parsedItems));
 
-      return {
-        category: result.category || 'top',
-        name: result.name || '未识别衣物',
-        color_tags: Array.isArray(result.color_tags) ? result.color_tags : [],
-        season_tags: Array.isArray(result.season_tags) ? result.season_tags : [],
-        style_tags: Array.isArray(result.style_tags) ? result.style_tags : [],
-        description: result.description || '',
-      };
+      // 标准化每个识别结果
+      const results = parsedItems.map((item) => ({
+        category: item.category || 'top',
+        name: item.name || '未识别衣物',
+        color_tags: Array.isArray(item.color_tags) ? item.color_tags : [],
+        season_tags: Array.isArray(item.season_tags) ? item.season_tags : [],
+        style_tags: Array.isArray(item.style_tags) ? item.style_tags : [],
+        description: item.description || '',
+      }));
+
+      return results;
     } catch (error) {
       console.error('AI识别失败:', error);
-      return {
-        category: 'top',
-        name: '未识别衣物',
-        color_tags: [],
-        season_tags: [],
-        style_tags: [],
-        description: '',
-      };
+      return [];
     }
   }
 
@@ -293,7 +315,8 @@ export class ClothesService {
   ): Promise<{ url: string; key: string }> {
     const categoryLabel = CATEGORY_LABELS[category] || '衣物';
     const clothingDesc = description || `${name || categoryLabel}`;
-    const prompt = `Professional e-commerce product photography of ${clothingDesc}, displayed on a pure clean white background, studio soft lighting, no shadows, high-end fashion product shot, centered composition, clean and minimal aesthetic, flat lay style, crisp details, professional catalog photo`;
+    // 关键：生成平面平铺白底商品图，不是人物上身效果
+    const prompt = `Professional e-commerce product photography, ${clothingDesc}, clothing item laid completely flat on a pristine pure white background, top-down flat lay view, showing the complete silhouette and full shape, fabric texture and weave clearly visible, any prints patterns embroidery or decorative details fully visible and sharp, professional studio soft lighting, no harsh shadows, no person, no mannequin, no model, no human body parts, just the garment spread flat and fully extended to display its actual cut and shape, crisp sharp details, clean minimal aesthetic, high-end fashion catalog photo`;    
 
     console.log('生成白底图 - prompt:', prompt);
 

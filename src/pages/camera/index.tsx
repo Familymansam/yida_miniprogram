@@ -1,11 +1,10 @@
-import { View, Text, Image } from '@tarojs/components'
+import { View, Text, Image, ScrollView } from '@tarojs/components'
 import { useState } from 'react'
 import Taro from '@tarojs/taro'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Camera, Loader, Check, X, Sparkles } from 'lucide-react-taro'
+import { Camera, Loader, Sparkles, Shirt, Save, RotateCw } from 'lucide-react-taro'
 import { Network } from '@/network'
 
 const CATEGORIES = [
@@ -21,389 +20,535 @@ const COLOR_OPTIONS = ['黑', '白', '灰', '红', '蓝', '绿', '黄', '棕', '
 const SEASON_OPTIONS = ['春', '夏', '秋', '冬', '四季']
 const STYLE_OPTIONS = ['休闲', '正式', '运动', '街头', '优雅', '甜美', '复古', '简约']
 
-
-interface AiResult {
+interface ClothingItem {
+  id: number
   category: string
   name: string
   color_tags: string[]
   season_tags: string[]
   style_tags: string[]
   description: string
+  productImageUrl: string
+  productImageKey: string
+  isGenerating: boolean
 }
 
+let itemIdCounter = 0
+
 export default function CameraPage() {
-  const [originalImageUrl, setOriginalImageUrl] = useState('')
-  const [imageUrl, setImageUrl] = useState('')
-  const [uploading, setUploading] = useState(false)
-  const [recognizing, setRecognizing] = useState(false)
-  const [generatingProduct, setGeneratingProduct] = useState(false)
-  const [aiResult, setAiResult] = useState<AiResult | null>(null)
-  const [category, setCategory] = useState('')
-  const [name, setName] = useState('')
-  const [colorTags, setColorTags] = useState<string[]>([])
-  const [seasonTags, setSeasonTags] = useState<string[]>([])
-  const [styleTags, setStyleTags] = useState<string[]>([])
-  const [brand, setBrand] = useState('')
-  const [imageKey, setImageKey] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [uploadedImageUrl, setUploadedImageUrl] = useState('')
+  const [uploadedImageKey, setUploadedImageKey] = useState('')
+  const [items, setItems] = useState<ClothingItem[]>([])
+  const [isRecognizing, setIsRecognizing] = useState(false)
+  const [isGeneratingAll, setIsGeneratingAll] = useState(false)
+  const [isSavingAll, setIsSavingAll] = useState(false)
 
   const handleTakePhoto = async () => {
     try {
-      const res = await Taro.chooseImage({
-        count: 1,
-        sizeType: ['compressed'],
-        sourceType: ['album', 'camera'],
-      })
+      const res = await Taro.chooseImage({ count: 1, sourceType: ['camera', 'album'] })
       const tempFilePath = res.tempFilePaths[0]
-      console.log('选择图片路径:', tempFilePath)
-      await uploadAndRecognize(tempFilePath)
-    } catch (err) {
-      console.error('选择图片失败:', err)
+      await uploadImage(tempFilePath)
+    } catch (error) {
+      console.error('选择图片失败:', error)
     }
   }
 
-  const uploadAndRecognize = async (filePath: string) => {
-    setUploading(true)
+  const uploadImage = async (tempFilePath: string) => {
     try {
-      // 1. 上传图片到对象存储
-      const uploadRes = await Network.uploadFile({
+      const uploadRes: any = await Network.uploadFile({
         url: '/api/clothes/upload',
-        filePath,
+        filePath: tempFilePath,
         name: 'file',
       })
-      console.log('上传图片响应:', uploadRes.data)
-      const uploadData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
-      if (uploadData?.code === 200 && uploadData?.data) {
-        const uploadedUrl = uploadData.data.url
-        const uploadedKey = uploadData.data.key || ''
-        setOriginalImageUrl(uploadedUrl)
-        setImageUrl(uploadedUrl)
-        setImageKey(uploadedKey)
 
-        // 2. AI识别（含详细描述）
-        setRecognizing(true)
-        let recognizedDesc = ''
-        let recognizedCategory = ''
-        let recognizedName = ''
-        try {
-          const recRes = await Network.request({
-            url: '/api/clothes/recognize',
-            method: 'POST',
-            data: { image_url: uploadedUrl },
-          })
-          console.log('AI识别响应:', recRes.data)
-          if (recRes.data?.code === 200 && recRes.data?.data) {
-            const result = recRes.data.data
-            setAiResult(result)
-            recognizedCategory = result.category || 'top'
-            recognizedName = result.name || ''
-            setCategory(recognizedCategory)
-            setName(recognizedName)
-            setColorTags(result.color_tags || [])
-            setSeasonTags(result.season_tags || [])
-            setStyleTags(result.style_tags || [])
-            recognizedDesc = result.description || ''
-          }
-        } catch (err) {
-          console.error('AI识别失败:', err)
-          Taro.showToast({ title: 'AI识别失败，请手动填写', icon: 'none' })
-        } finally {
-          setRecognizing(false)
-        }
+      const data = JSON.parse(uploadRes.data)
+      console.log('上传图片响应:', data)
 
-        // 3. 生成白底商品图（基于AI识别结果，使用即时变量而非state）
-        if (recognizedDesc || recognizedName) {
-          await generateProductImage(recognizedDesc, recognizedCategory || 'top', recognizedName)
-        } else {
-          console.log('AI识别无描述，跳过白底图生成')
-        }
+      if (data.code === 200) {
+        setUploadedImageUrl(data.data.url)
+        setUploadedImageKey(data.data.key)
+        setItems([])
+        Taro.showToast({ title: '上传成功，开始识别', icon: 'success' })
+        // 自动开始识别
+        await recognizeAllItems(data.data.url)
       } else {
-        Taro.showToast({ title: '上传失败', icon: 'none' })
+        Taro.showToast({ title: data.msg || '上传失败', icon: 'none' })
       }
-    } catch (err) {
-      console.error('上传失败:', err)
+    } catch (error) {
+      console.error('上传图片失败:', error)
       Taro.showToast({ title: '上传失败', icon: 'none' })
-    } finally {
-      setUploading(false)
     }
   }
 
-  const generateProductImage = async (description: string, cat: string, itemName: string) => {
-    setGeneratingProduct(true)
+  const recognizeAllItems = async (imageUrl: string) => {
+    setIsRecognizing(true)
     try {
-      const res = await Network.request({
+      console.log('识别图片:', imageUrl)
+      const res: any = await Network.request({
+        url: '/api/clothes/recognize',
+        method: 'POST',
+        data: { image_url: imageUrl },
+      })
+      console.log('AI识别响应:', res)
+
+      if (res.code === 200 && Array.isArray(res.data)) {
+        const recognized = res.data.map((item: any) => ({
+          id: ++itemIdCounter,
+          category: item.category || 'top',
+          name: item.name || '未命名衣物',
+          color_tags: item.color_tags || [],
+          season_tags: item.season_tags || [],
+          style_tags: item.style_tags || [],
+          description: item.description || '',
+          productImageUrl: '',
+          productImageKey: '',
+          isGenerating: false,
+        }))
+        setItems(recognized)
+        Taro.showToast({
+          title: `识别出 ${recognized.length} 件衣物`,
+          icon: 'success',
+        })
+      } else {
+        Taro.showToast({ title: '识别失败', icon: 'none' })
+      }
+    } catch (error) {
+      console.error('AI识别失败:', error)
+      Taro.showToast({ title: '识别失败', icon: 'none' })
+    } finally {
+      setIsRecognizing(false)
+    }
+  }
+
+  const generateProductImage = async (itemId: number) => {
+    const item = items.find((i) => i.id === itemId)
+    if (!item) return
+
+    updateItem(itemId, { isGenerating: true })
+
+    try {
+      const res: any = await Network.request({
         url: '/api/clothes/product-image',
         method: 'POST',
-        data: { description, category: cat, name: itemName },
-      })
-      console.log('白底图生成响应:', res.data)
-      if (res.data?.code === 200 && res.data?.data) {
-        setImageUrl(res.data.data.url)
-        setImageKey(res.data.data.key || '')
-        Taro.showToast({ title: '白底图生成成功', icon: 'success' })
-      }
-    } catch (err) {
-      console.error('白底图生成失败:', err)
-      Taro.showToast({ title: '白底图生成失败，使用原图', icon: 'none' })
-    } finally {
-      setGeneratingProduct(false)
-    }
-  }
-
-  const handleRegenerateProduct = () => {
-    const desc = aiResult?.description || ''
-    generateProductImage(desc, category, name)
-  }
-
-  const toggleTag = (tag: string, currentTags: string[], setTags: (t: string[]) => void) => {
-    if (currentTags.includes(tag)) {
-      setTags(currentTags.filter((t) => t !== tag))
-    } else {
-      setTags([...currentTags, tag])
-    }
-  }
-
-  const handleSave = async () => {
-    if (!imageUrl) {
-      Taro.showToast({ title: '请先拍照', icon: 'none' })
-      return
-    }
-    if (!category) {
-      Taro.showToast({ title: '请选择品类', icon: 'none' })
-      return
-    }
-    setSaving(true)
-    try {
-      const res = await Network.request({
-        url: '/api/clothes',
-        method: 'POST',
         data: {
-          name: name || '未命名',
-          category,
-          image_url: imageUrl,
-          image_key: imageKey,
-          color_tags: colorTags,
-          season_tags: seasonTags,
-          style_tags: styleTags,
-          brand,
+          description: item.description,
+          category: item.category,
+          name: item.name,
         },
       })
-      console.log('保存衣物响应:', res.data)
-      if (res.data?.code === 200) {
-        Taro.showToast({ title: '录入成功', icon: 'success' })
-        setTimeout(() => Taro.navigateBack(), 1000)
+      console.log('白底图生成响应:', res)
+
+      if (res.code === 200 && res.data) {
+        updateItem(itemId, {
+          productImageUrl: res.data.url,
+          productImageKey: res.data.key,
+          isGenerating: false,
+        })
       } else {
-        Taro.showToast({ title: res.data?.msg || '保存失败', icon: 'none' })
+        Taro.showToast({ title: res.msg || '生成失败', icon: 'none' })
+        updateItem(itemId, { isGenerating: false })
       }
-    } catch (err) {
-      console.error('保存失败:', err)
-      Taro.showToast({ title: '网络错误', icon: 'none' })
-    } finally {
-      setSaving(false)
+    } catch (error) {
+      console.error('白底图生成失败:', error)
+      Taro.showToast({ title: '生成失败', icon: 'none' })
+      updateItem(itemId, { isGenerating: false })
     }
   }
 
-  const resetForm = () => {
-    setOriginalImageUrl('')
-    setImageUrl('')
-    setImageKey('')
-    setAiResult(null)
-    setCategory('')
-    setName('')
-    setColorTags([])
-    setSeasonTags([])
-    setStyleTags([])
-    setBrand('')
+  const generateAllProductImages = async () => {
+    const pendingItems = items.filter((i) => !i.productImageUrl && !i.isGenerating)
+    if (pendingItems.length === 0) {
+      Taro.showToast({ title: '所有衣物已生成白底图', icon: 'none' })
+      return
+    }
+
+    setIsGeneratingAll(true)
+    Taro.showToast({ title: `正在生成 ${pendingItems.length} 件白底图...`, icon: 'loading' })
+
+    await Promise.all(pendingItems.map((item) => generateProductImage(item.id)))
+
+    setIsGeneratingAll(false)
+    Taro.showToast({ title: '白底图生成完成', icon: 'success' })
+  }
+
+  const updateItem = (id: number, updates: Partial<ClothingItem>) => {
+    setItems((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...updates } : item)),
+    )
+  }
+
+  const toggleTag = (id: number, type: 'color' | 'season' | 'style', tag: string) => {
+    const item = items.find((i) => i.id === id)
+    if (!item) return
+
+    const field = type === 'color' ? 'color_tags' : type === 'season' ? 'season_tags' : 'style_tags'
+    const current = item[field]
+    const next = current.includes(tag) ? current.filter((t) => t !== tag) : [...current, tag]
+    updateItem(id, { [field]: next })
+  }
+
+  const saveAllItems = async () => {
+    if (items.length === 0) {
+      Taro.showToast({ title: '没有衣物可保存', icon: 'none' })
+      return
+    }
+
+    const itemsWithoutImage = items.filter((i) => !i.productImageUrl)
+    if (itemsWithoutImage.length > 0) {
+      Taro.showModal({
+        title: '提示',
+        content: `有 ${itemsWithoutImage.length} 件衣物未生成白底图，是否继续保存？`,
+        success: (res) => {
+          if (res.confirm) {
+            doSaveAll()
+          }
+        },
+      })
+      return
+    }
+
+    await doSaveAll()
+  }
+
+  const doSaveAll = async () => {
+    setIsSavingAll(true)
+    try {
+      const payload = items.map((item) => ({
+        name: item.name,
+        category: item.category,
+        image_url: item.productImageUrl || uploadedImageUrl,
+        image_key: item.productImageKey || uploadedImageKey,
+        color_tags: item.color_tags,
+        season_tags: item.season_tags,
+        style_tags: item.style_tags,
+        brand: '',
+      }))
+
+      console.log('批量保存请求:', payload)
+      const res: any = await Network.request({
+        url: '/api/clothes/batch',
+        method: 'POST',
+        data: { items: payload },
+      })
+      console.log('批量保存响应:', res)
+
+      if (res.code === 200) {
+        const created = res.data?.created?.length || 0
+        const errors = res.data?.errors?.length || 0
+        Taro.showToast({
+          title: `保存成功 ${created} 件${errors > 0 ? `，失败 ${errors} 件` : ''}`,
+          icon: 'success',
+        })
+        // 清空当前状态
+        setUploadedImageUrl('')
+        setUploadedImageKey('')
+        setItems([])
+        // 跳转到衣橱页
+        setTimeout(() => {
+          Taro.switchTab({ url: '/pages/wardrobe/index' })
+        }, 1500)
+      } else {
+        Taro.showToast({ title: res.msg || '保存失败', icon: 'none' })
+      }
+    } catch (error) {
+      console.error('保存失败:', error)
+      Taro.showToast({ title: '保存失败', icon: 'none' })
+    } finally {
+      setIsSavingAll(false)
+    }
   }
 
   return (
-    <View className="min-h-screen bg-slate-50">
-      {/* 拍照区域 */}
-      <View className="px-4 pt-4">
-        {!imageUrl && !uploading ? (
-          <Card
-            className="bg-white border-2 border-dashed border-slate-300 cursor-pointer"
-            onClick={handleTakePhoto}
-          >
-            <CardContent className="flex flex-col items-center justify-center py-12">
-              <Camera size={40} color="#94A3B8" />
-              <Text className="block text-sm text-slate-500 mt-3">点击拍照或从相册选择</Text>
-            </CardContent>
-          </Card>
-        ) : (
-          <View className="relative">
-            <Image src={imageUrl} className="w-full aspect-square rounded-xl" mode="aspectFill" />
-            {/* 删除按钮 */}
+    <View className="min-h-screen bg-background">
+      <ScrollView scrollY className="pb-24">
+        {/* 头部 */}
+        <View className="bg-primary px-5 pt-12 pb-6">
+          <Text className="block text-2xl font-bold text-primary-foreground">拍照录入</Text>
+          <Text className="block text-sm text-primary-foreground mt-1" style={{ opacity: 0.7 }}>
+            拍照或从相册选择，AI自动识别所有服饰单品
+          </Text>
+        </View>
+
+        {/* 上传区域 */}
+        {!uploadedImageUrl && (
+          <View className="p-5">
             <View
-              className="absolute top-2 right-2 bg-black bg-opacity-40 rounded-full p-1"
-              onClick={resetForm}
+              className="border-2 border-dashed border-border rounded-2xl p-8 flex flex-col items-center justify-center gap-3 bg-card"
+              onClick={handleTakePhoto}
             >
-              <X size={16} color="#FFFFFF" />
+              <Camera size={48} color="#F97316" />
+              <Text className="block text-base font-semibold text-foreground">点击拍照或选择图片</Text>
+              <Text className="block text-xs text-muted-foreground">支持识别图中多件衣物</Text>
             </View>
-            {/* 白底图生成中覆盖层 */}
-            {generatingProduct && (
-              <View className="absolute inset-0 bg-black bg-opacity-50 rounded-xl flex items-center justify-center">
-                <View className="flex flex-col items-center">
-                  <Sparkles size={32} color="#F97316" className="animate-pulse" />
-                  <Text className="block text-white text-sm mt-2">AI生成白底商品图...</Text>
-                  <Text className="block text-white text-xs mt-1 opacity-70">让衣橱更整洁</Text>
-                </View>
-              </View>
-            )}
-            {/* AI识别中覆盖层 */}
-            {recognizing && (
-              <View className="absolute inset-0 bg-black bg-opacity-30 rounded-xl flex items-center justify-center">
-                <View className="flex flex-col items-center">
-                  <Loader size={32} color="#FFFFFF" className="animate-spin" />
-                  <Text className="block text-white text-sm mt-2">AI识别中...</Text>
-                </View>
-              </View>
-            )}
-            {/* 上传中覆盖层 */}
-            {uploading && !recognizing && !generatingProduct && (
-              <View className="absolute inset-0 bg-black bg-opacity-30 rounded-xl flex items-center justify-center">
-                <View className="flex flex-col items-center">
-                  <Loader size={32} color="#FFFFFF" className="animate-spin" />
-                  <Text className="block text-white text-sm mt-2">上传中...</Text>
-                </View>
-              </View>
-            )}
           </View>
         )}
 
-        {/* 重新生成白底图按钮 */}
-        {imageUrl && !generatingProduct && !recognizing && !uploading && (
-          <View className="mt-2 flex flex-row items-center justify-between">
-            <Text className="block text-xs text-slate-400">
-              {originalImageUrl !== imageUrl ? '已生成白底商品图' : '原始照片'}
-            </Text>
-            <View
-              className="flex flex-row items-center gap-1 bg-orange-50 px-3 py-1 rounded-full"
-              onClick={handleRegenerateProduct}
-            >
-              <Sparkles size={12} color="#F97316" />
-              <Text className="block text-xs text-orange-500">
-                {originalImageUrl !== imageUrl ? '重新生成白底图' : '生成白底图'}
+        {/* 已上传图片预览 */}
+        {uploadedImageUrl && (
+          <View className="p-4">
+            <Text className="block text-sm font-semibold text-foreground mb-3">原图预览</Text>
+            <View className="relative rounded-xl overflow-hidden bg-card">
+              <Image
+                src={uploadedImageUrl}
+                mode="aspectFit"
+                className="w-full h-48"
+              />
+              <View
+                className="absolute top-2 right-2 rounded-full p-2" style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+                onClick={() => {
+                  setUploadedImageUrl('')
+                  setUploadedImageKey('')
+                  setItems([])
+                }}
+              >
+                <Text className="block text-white text-xs px-1">重新上传</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
+        {/* 识别中 */}
+        {isRecognizing && (
+          <View className="flex flex-col items-center justify-center py-12 gap-3">
+            <Loader size={32} color="#F97316" className="animate-spin" />
+            <Text className="block text-base text-foreground">AI正在识别图中的所有服饰单品...</Text>
+          </View>
+        )}
+
+        {/* 识别结果 */}
+        {items.length > 0 && (
+          <View className="px-4">
+            <View className="flex items-center justify-between mb-3">
+              <Text className="block text-lg font-bold text-foreground">
+                识别出 {items.length} 件衣物
               </Text>
+              <Text className="block text-xs text-muted-foreground">可编辑每件衣物的信息</Text>
             </View>
+
+            {items.map((item) => (
+              <Card key={item.id} className="mb-4 border-border">
+                <CardContent className="p-4">
+                  {/* 白底图区域 */}
+                  <View className="flex gap-4 mb-4">
+                    <View className="w-28 h-28 rounded-xl bg-muted flex items-center justify-center flex-shrink-0 overflow-hidden">
+                      {item.productImageUrl ? (
+                        <Image
+                          src={item.productImageUrl}
+                          mode="aspectFit"
+                          className="w-full h-full"
+                        />
+                      ) : item.isGenerating ? (
+                        <View className="flex flex-col items-center gap-1">
+                          <Loader size={20} color="#F97316" className="animate-spin" />
+                          <Text className="block text-xs text-muted-foreground">生成中</Text>
+                        </View>
+                      ) : (
+                        <View className="flex flex-col items-center gap-1">
+                          <Shirt size={24} color="#999999" />
+                          <Text className="block text-xs text-muted-foreground">未生成</Text>
+                        </View>
+                      )}
+                    </View>
+
+                    <View className="flex-1 min-w-0">
+                      {/* 名称 */}
+                      <View className="mb-2">
+                        <Text className="block text-xs text-muted-foreground mb-1">衣物名称</Text>
+                        <View className="bg-muted rounded-lg px-3 py-2">
+                          <Input
+                            className="w-full bg-transparent text-sm"
+                            value={item.name}
+                            onInput={(e) => updateItem(item.id, { name: e.detail.value })}
+                            placeholder="输入名称"
+                          />
+                        </View>
+                      </View>
+
+                      {/* 品类 */}
+                      <View className="mb-2">
+                        <Text className="block text-xs text-muted-foreground mb-1">品类</Text>
+                        <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '6px' }}>
+                          {CATEGORIES.map((cat) => (
+                            <View
+                              key={cat.key}
+                              onClick={() => updateItem(item.id, { category: cat.key })}
+                              className={`px-3 py-1 rounded-full text-xs ${
+                                item.category === cat.key
+                                  ? 'bg-primary text-primary-foreground'
+                                  : 'bg-muted text-muted-foreground'
+                              }`}
+                            >
+                              <Text className="block">{cat.label}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+
+                  {/* 颜色标签 */}
+                  <View className="mb-3">
+                    <Text className="block text-xs text-muted-foreground mb-1">颜色</Text>
+                    <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '6px' }}>
+                      {COLOR_OPTIONS.map((color) => (
+                        <View
+                          key={color}
+                          onClick={() => toggleTag(item.id, 'color', color)}
+                          className={`px-3 py-1 rounded-full text-xs border ${
+                            item.color_tags.includes(color)
+                              ? 'bg-orange-500 text-white border-orange-500'
+                              : 'bg-background text-foreground border-border'
+                          }`}
+                        >
+                          <Text className="block">{color}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* 季节标签 */}
+                  <View className="mb-3">
+                    <Text className="block text-xs text-muted-foreground mb-1">季节</Text>
+                    <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '6px' }}>
+                      {SEASON_OPTIONS.map((season) => (
+                        <View
+                          key={season}
+                          onClick={() => toggleTag(item.id, 'season', season)}
+                          className={`px-3 py-1 rounded-full text-xs border ${
+                            item.season_tags.includes(season)
+                              ? 'bg-orange-500 text-white border-orange-500'
+                              : 'bg-background text-foreground border-border'
+                          }`}
+                        >
+                          <Text className="block">{season}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* 风格标签 */}
+                  <View className="mb-3">
+                    <Text className="block text-xs text-muted-foreground mb-1">风格</Text>
+                    <View style={{ display: 'flex', flexDirection: 'row', flexWrap: 'wrap', gap: '6px' }}>
+                      {STYLE_OPTIONS.map((style) => (
+                        <View
+                          key={style}
+                          onClick={() => toggleTag(item.id, 'style', style)}
+                          className={`px-3 py-1 rounded-full text-xs border ${
+                            item.style_tags.includes(style)
+                              ? 'bg-orange-500 text-white border-orange-500'
+                              : 'bg-background text-foreground border-border'
+                          }`}
+                        >
+                          <Text className="block">{style}</Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+
+                  {/* 生成白底图按钮 */}
+                  {!item.productImageUrl && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full mt-2"
+                      disabled={item.isGenerating}
+                      onClick={() => generateProductImage(item.id)}
+                    >
+                      {item.isGenerating ? (
+                        <>
+                          <Loader size={14} color="#F97316" className="animate-spin mr-1" />
+                          <Text>生成中...</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles size={14} color="#F97316" className="mr-1" />
+                          <Text>生成白底图</Text>
+                        </>
+                      )}
+                    </Button>
+                  )}
+
+                  {item.productImageUrl && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="w-full mt-2"
+                      disabled={item.isGenerating}
+                      onClick={() => generateProductImage(item.id)}
+                    >
+                      <RotateCw size={14} color="#F97316" className="mr-1" />
+                      <Text>重新生成白底图</Text>
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+            ))}
           </View>
         )}
-      </View>
 
-      {/* AI识别结果 + 编辑区域 */}
-      {imageUrl && (
-        <View className="px-4 pt-4">
-          {aiResult && (
-            <Card className="bg-orange-50 border-orange-200 mb-4">
-              <CardContent className="p-3">
-                <View className="flex flex-row items-center gap-2">
-                  <Check size={16} color="#F97316" />
-                  <Text className="block text-sm text-orange-700">
-                    AI识别完成，已自动填入标签，可手动调整
+        {/* 底部占位 */}
+        <View className="h-8" />
+      </ScrollView>
+
+      {/* 底部固定操作栏 */}
+      {items.length > 0 && (
+        <View
+          style={{
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            display: 'flex',
+            flexDirection: 'row',
+            gap: '12px',
+            padding: '12px 16px',
+            backgroundColor: '#fff',
+            borderTop: '1px solid #e5e5e5',
+            zIndex: 100,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Button
+              variant="outline"
+              className="w-full"
+              disabled={isGeneratingAll}
+              onClick={generateAllProductImages}
+            >
+              {isGeneratingAll ? (
+                <>
+                  <Loader size={16} color="#F97316" className="animate-spin mr-1" />
+                  <Text>生成中...</Text>
+                </>
+              ) : (
+                <>
+                  <Sparkles size={16} color="#F97316" className="mr-1" />
+                  <Text>生成全部白底图</Text>
+                </>
+              )}
+            </Button>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Button
+              className="w-full bg-primary"
+              disabled={isSavingAll}
+              onClick={saveAllItems}
+            >
+              {isSavingAll ? (
+                <>
+                  <Loader size={16} color="#fff" className="animate-spin mr-1" />
+                  <Text className="text-primary-foreground">保存中...</Text>
+                </>
+              ) : (
+                <>
+                  <Save size={16} color="#fff" className="mr-1" />
+                  <Text className="text-primary-foreground">
+                    保存全部({items.length}件)
                   </Text>
-                </View>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* 名称 */}
-          <View className="mb-4">
-            <Text className="block text-sm font-medium text-slate-700 mb-2">名称</Text>
-            <View className="bg-white rounded-xl px-3 py-2">
-              <Input
-                className="w-full bg-transparent text-sm"
-                placeholder="给这件衣物取个名字"
-                value={name}
-                onInput={(e) => setName(e.detail.value)}
-              />
-            </View>
+                </>
+              )}
+            </Button>
           </View>
-
-          {/* 品类选择 */}
-          <View className="mb-4">
-            <Text className="block text-sm font-medium text-slate-700 mb-2">品类</Text>
-            <View className="flex flex-row flex-wrap gap-2">
-              {CATEGORIES.map((cat) => (
-                <Badge
-                  key={cat.key}
-                  className={`cursor-pointer ${category === cat.key ? 'bg-orange-500 text-white' : 'bg-white text-slate-600'}`}
-                  onClick={() => setCategory(cat.key)}
-                >
-                  {cat.label}
-                </Badge>
-              ))}
-            </View>
-          </View>
-
-          {/* 颜色标签 */}
-          <View className="mb-4">
-            <Text className="block text-sm font-medium text-slate-700 mb-2">颜色</Text>
-            <View className="flex flex-row flex-wrap gap-2">
-              {COLOR_OPTIONS.map((c) => (
-                <Badge
-                  key={c}
-                  className={`cursor-pointer ${colorTags.includes(c) ? 'bg-orange-500 text-white' : 'bg-white text-slate-600'}`}
-                  onClick={() => toggleTag(c, colorTags, setColorTags)}
-                >
-                  {c}
-                </Badge>
-              ))}
-            </View>
-          </View>
-
-          {/* 季节标签 */}
-          <View className="mb-4">
-            <Text className="block text-sm font-medium text-slate-700 mb-2">季节</Text>
-            <View className="flex flex-row flex-wrap gap-2">
-              {SEASON_OPTIONS.map((s) => (
-                <Badge
-                  key={s}
-                  className={`cursor-pointer ${seasonTags.includes(s) ? 'bg-orange-500 text-white' : 'bg-white text-slate-600'}`}
-                  onClick={() => toggleTag(s, seasonTags, setSeasonTags)}
-                >
-                  {s}
-                </Badge>
-              ))}
-            </View>
-          </View>
-
-          {/* 风格标签 */}
-          <View className="mb-4">
-            <Text className="block text-sm font-medium text-slate-700 mb-2">风格</Text>
-            <View className="flex flex-row flex-wrap gap-2">
-              {STYLE_OPTIONS.map((s) => (
-                <Badge
-                  key={s}
-                  className={`cursor-pointer ${styleTags.includes(s) ? 'bg-orange-500 text-white' : 'bg-white text-slate-600'}`}
-                  onClick={() => toggleTag(s, styleTags, setStyleTags)}
-                >
-                  {s}
-                </Badge>
-              ))}
-            </View>
-          </View>
-
-          {/* 品牌 */}
-          <View className="mb-4">
-            <Text className="block text-sm font-medium text-slate-700 mb-2">品牌（选填）</Text>
-            <View className="bg-white rounded-xl px-3 py-2">
-              <Input
-                className="w-full bg-transparent text-sm"
-                placeholder="如：UNIQLO"
-                value={brand}
-                onInput={(e) => setBrand(e.detail.value)}
-              />
-            </View>
-          </View>
-
-          {/* 保存按钮 */}
-          <Button
-            className="w-full bg-orange-500 text-white rounded-xl py-3 mb-6"
-            onClick={handleSave}
-            disabled={saving || generatingProduct || !category}
-          >
-            {saving ? '保存中...' : '保存到衣橱'}
-          </Button>
         </View>
       )}
     </View>
