@@ -1,0 +1,110 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UploadedFile,
+  UseInterceptors,
+  HttpCode,
+  ParseIntPipe,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { ClothesService } from './clothes.service';
+
+@Controller('clothes')
+export class ClothesController {
+  constructor(private readonly clothesService: ClothesService) {}
+
+  @Post('upload')
+  @HttpCode(200)
+  @UseInterceptors(FileInterceptor('file'))
+  async uploadImage(@UploadedFile() file: Express.Multer.File) {
+    console.log('上传图片请求 - 文件名:', file?.originalname, '大小:', file?.size, '类型:', file?.mimetype);
+    if (!file) {
+      return { code: 400, msg: '请选择图片', data: null };
+    }
+
+    const result = await this.clothesService.uploadImage(file);
+    console.log('上传成功 - URL:', result.url, 'Key:', result.key);
+    return { code: 200, msg: 'success', data: { url: result.url, key: result.key } };
+  }
+
+  @Post('recognize')
+  @HttpCode(200)
+  async recognizeClothes(@Body() body: { image_url: string }) {
+    console.log('AI识别请求 - image_url:', body.image_url);
+    if (!body.image_url) {
+      return { code: 400, msg: '请提供图片URL', data: null };
+    }
+
+    const result = await this.clothesService.recognizeClothes(body.image_url);
+    console.log('AI识别结果:', JSON.stringify(result));
+    return { code: 200, msg: 'success', data: result };
+  }
+
+  @Post()
+  @HttpCode(200)
+  async createClothes(
+    @Body()
+    body: {
+      name: string;
+      category: string;
+      image_url: string;
+      image_key?: string;
+      color_tags: string[];
+      season_tags: string[];
+      style_tags: string[];
+      brand: string;
+    },
+  ) {
+    console.log('创建衣物请求:', JSON.stringify(body));
+    if (!body.name || !body.category || !body.image_url) {
+      return { code: 400, msg: '缺少必填字段', data: null };
+    }
+
+    const result = await this.clothesService.createClothes({
+      name: body.name,
+      category: body.category,
+      image_url: body.image_url,
+      image_key: body.image_key || '',
+      color_tags: body.color_tags || [],
+      season_tags: body.season_tags || [],
+      style_tags: body.style_tags || [],
+      brand: body.brand || '',
+    });
+    console.log('创建衣物成功:', JSON.stringify(result));
+    return { code: 200, msg: 'success', data: result };
+  }
+
+  @Get()
+  async getClothes(@Query('category') category: string) {
+    console.log('查询衣物请求 - category:', category);
+    if (!category) {
+      return { code: 400, msg: '请提供品类参数', data: null };
+    }
+    const list = await this.clothesService.getClothesByCategory(category);
+    return { code: 200, msg: 'success', data: { list } };
+  }
+
+  @Get('count')
+  async getClothesCount() {
+    const result = await this.clothesService.getClothesCount();
+    return { code: 200, msg: 'success', data: result };
+  }
+
+  @Get('stats')
+  async getClothesStats() {
+    const result = await this.clothesService.getClothesStats();
+    return { code: 200, msg: 'success', data: result };
+  }
+
+  @Delete(':id')
+  async deleteClothes(@Param('id', ParseIntPipe) id: number) {
+    console.log('删除衣物请求 - id:', id);
+    await this.clothesService.deleteClothes(id);
+    return { code: 200, msg: 'success', data: null };
+  }
+}
