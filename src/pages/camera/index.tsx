@@ -43,40 +43,110 @@ export default function CameraPage() {
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
   const [isSavingAll, setIsSavingAll] = useState(false)
 
+  const isH5 = Taro.getEnv() === Taro.ENV_TYPE.WEB
+
   const handleTakePhoto = async () => {
+    if (isH5) {
+      // H5端：使用原生input选择文件
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = 'image/*'
+      input.onchange = (e: any) => {
+        const file = e.target.files?.[0]
+        if (file) {
+          uploadImageH5(file)
+        }
+      }
+      input.click()
+      return
+    }
+
+    // 小程序端
     try {
-      const res = await Taro.chooseImage({ count: 1, sourceType: ['camera', 'album'] })
-      const tempFilePath = res.tempFilePaths[0]
-      await uploadImage(tempFilePath)
+      const res: any = await Taro.chooseImage({ count: 1, sourceType: ['camera', 'album'] })
+      console.log('[ChooseImage] 选择图片结果:', res)
+      const tempFilePath = res.tempFilePaths?.[0]
+      if (!tempFilePath) {
+        Taro.showToast({ title: '未获取到图片', icon: 'none' })
+        return
+      }
+      await uploadImageMiniapp(tempFilePath)
     } catch (error) {
-      console.error('选择图片失败:', error)
+      console.error('[ChooseImage] 选择图片失败:', error)
     }
   }
 
-  const uploadImage = async (tempFilePath: string) => {
+  const uploadImageH5 = async (file: File) => {
     try {
+      Taro.showLoading({ title: '上传中...' })
+      console.log('[UploadH5] 开始上传, file:', file.name, file.size, file.type)
+
+      // H5端手动构建FormData，绕过Service Worker拦截
+      const formData = new FormData()
+      formData.append('file', file)
+
+      const res = await fetch('/api/clothes/upload', {
+        method: 'POST',
+        body: formData,
+      })
+
+      console.log('[UploadH5] fetch状态:', res.status, res.statusText)
+      const data = await res.json()
+      console.log('[UploadH5] 响应数据:', data)
+      Taro.hideLoading()
+
+      if (data && data.code === 200) {
+        setUploadedImageUrl(data.data.url)
+        setUploadedImageKey(data.data.key)
+        setItems([])
+        Taro.showToast({ title: '上传成功，开始识别', icon: 'success' })
+        await recognizeAllItems(data.data.url)
+      } else {
+        Taro.showToast({ title: data?.msg || '上传失败', icon: 'none' })
+      }
+    } catch (error) {
+      Taro.hideLoading()
+      console.error('[UploadH5] 上传失败:', error)
+      Taro.showToast({ title: '上传失败，请重试', icon: 'none' })
+    }
+  }
+
+  const uploadImageMiniapp = async (tempFilePath: string) => {
+    try {
+      Taro.showLoading({ title: '上传中...' })
+      console.log('[UploadMiniapp] 开始上传, tempFilePath:', tempFilePath)
       const uploadRes: any = await Network.uploadFile({
         url: '/api/clothes/upload',
         filePath: tempFilePath,
         name: 'file',
       })
 
-      const data = JSON.parse(uploadRes.data)
-      console.log('上传图片响应:', data)
+      console.log('[UploadMiniapp] uploadFile 原始响应:', uploadRes)
+      console.log('[UploadMiniapp] data类型:', typeof uploadRes.data)
+      console.log('[UploadMiniapp] data内容:', uploadRes.data)
 
-      if (data.code === 200) {
+      let data: any
+      if (typeof uploadRes.data === 'string') {
+        data = JSON.parse(uploadRes.data)
+      } else {
+        data = uploadRes.data
+      }
+      console.log('[UploadMiniapp] 解析后数据:', data)
+      Taro.hideLoading()
+
+      if (data && data.code === 200) {
         setUploadedImageUrl(data.data.url)
         setUploadedImageKey(data.data.key)
         setItems([])
         Taro.showToast({ title: '上传成功，开始识别', icon: 'success' })
-        // 自动开始识别
         await recognizeAllItems(data.data.url)
       } else {
-        Taro.showToast({ title: data.msg || '上传失败', icon: 'none' })
+        Taro.showToast({ title: data?.msg || '上传失败', icon: 'none' })
       }
     } catch (error) {
-      console.error('上传图片失败:', error)
-      Taro.showToast({ title: '上传失败', icon: 'none' })
+      Taro.hideLoading()
+      console.error('[UploadMiniapp] 上传失败:', error)
+      Taro.showToast({ title: '上传失败，请重试', icon: 'none' })
     }
   }
 
