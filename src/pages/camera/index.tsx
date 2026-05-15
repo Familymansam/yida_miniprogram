@@ -159,10 +159,12 @@ export default function CameraPage() {
         method: 'POST',
         data: { image_url: imageUrl },
       })
-      console.log('AI识别响应:', res)
+      console.log('AI识别响应:', JSON.stringify(res))
+      const resData = res.data as any
+      console.log('AI识别 resData:', JSON.stringify(resData))
 
-      if (res.code === 200 && Array.isArray(res.data)) {
-        const recognized = res.data.map((item: any) => ({
+      if (resData?.code === 200 && Array.isArray(resData.data)) {
+        const recognized = resData.data.map((item: any) => ({
           id: ++itemIdCounter,
           category: item.category || 'top',
           name: item.name || '未命名衣物',
@@ -206,16 +208,17 @@ export default function CameraPage() {
           name: item.name,
         },
       })
-      console.log('白底图生成响应:', res)
+      console.log('白底图生成响应:', JSON.stringify(res))
+      const resData = res.data as any
 
-      if (res.code === 200 && res.data) {
+      if (resData?.code === 200 && resData.data) {
         updateItem(itemId, {
-          productImageUrl: res.data.url,
-          productImageKey: res.data.key,
+          productImageUrl: resData.data.url,
+          productImageKey: resData.data.key,
           isGenerating: false,
         })
       } else {
-        Taro.showToast({ title: res.msg || '生成失败', icon: 'none' })
+        Taro.showToast({ title: resData?.msg || '生成失败', icon: 'none' })
         updateItem(itemId, { isGenerating: false })
       }
     } catch (error) {
@@ -300,11 +303,12 @@ export default function CameraPage() {
         method: 'POST',
         data: { items: payload },
       })
-      console.log('批量保存响应:', res)
+      console.log('批量保存响应:', JSON.stringify(res))
+      const resData = res.data as any
 
-      if (res.code === 200) {
-        const created = res.data?.created?.length || 0
-        const errors = res.data?.errors?.length || 0
+      if (resData?.code === 200) {
+        const created = resData.data?.created?.length || 0
+        const errors = resData.data?.errors?.length || 0
         Taro.showToast({
           title: `保存成功 ${created} 件${errors > 0 ? `，失败 ${errors} 件` : ''}`,
           icon: 'success',
@@ -318,7 +322,7 @@ export default function CameraPage() {
           Taro.switchTab({ url: '/pages/wardrobe/index' })
         }, 1500)
       } else {
-        Taro.showToast({ title: res.msg || '保存失败', icon: 'none' })
+        Taro.showToast({ title: resData?.msg || '保存失败', icon: 'none' })
       }
     } catch (error) {
       console.error('保存失败:', error)
