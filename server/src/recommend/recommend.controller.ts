@@ -1,70 +1,44 @@
 import {
   Controller,
-  Get,
   Post,
   Body,
-  Param,
-  ParseIntPipe,
   HttpCode,
+  Req,
 } from '@nestjs/common';
 import { RecommendService } from './recommend.service';
+import { HeaderUtils } from 'coze-coding-dev-sdk';
 
 @Controller('recommend')
 export class RecommendController {
   constructor(private readonly recommendService: RecommendService) {}
 
-  @Post()
+  /**
+   * 生成5套穿搭卡片（含穿搭效果图），用于Tinder式左右滑动
+   */
+  @Post('cards')
   @HttpCode(200)
-  async generateRecommendation(
+  async generateOutfitCards(
     @Body() body: { scene: string; scene_type: string; scene_text?: string },
+    @Req() req: any,
   ) {
-    console.log('推荐请求:', JSON.stringify(body));
+    console.log('穿搭卡片请求:', JSON.stringify(body));
     if (!body.scene) {
       return { code: 400, msg: '请提供场景信息', data: null };
     }
 
     try {
-      const result = await this.recommendService.generateRecommendation(
+      const customHeaders = HeaderUtils.extractForwardHeaders(req.headers);
+      const result = await this.recommendService.generateOutfitCards(
         body.scene,
         body.scene_type || 'tag',
         body.scene_text,
+        customHeaders,
       );
-      console.log('推荐结果:', JSON.stringify(result));
+      console.log('穿搭卡片生成完成, 方案数:', result.options.length);
       return { code: 200, msg: 'success', data: result };
     } catch (error) {
-      console.error('推荐失败:', error);
+      console.error('穿搭卡片生成失败:', error);
       return { code: 500, msg: error.message || '推荐生成失败', data: null };
-    }
-  }
-
-  @Get(':id')
-  async getRecommendation(@Param('id', ParseIntPipe) id: number) {
-    console.log('获取推荐详情请求 - id:', id);
-    try {
-      const result = await this.recommendService.getRecommendation(id);
-      return { code: 200, msg: 'success', data: result };
-    } catch (error) {
-      console.error('获取推荐详情失败:', error);
-      return { code: 500, msg: error.message || '获取推荐详情失败', data: null };
-    }
-  }
-
-  @Post('feedback')
-  @HttpCode(200)
-  async submitFeedback(
-    @Body() body: { recommendation_id: number; liked: boolean },
-  ) {
-    console.log('反馈请求:', JSON.stringify(body));
-    if (!body.recommendation_id) {
-      return { code: 400, msg: '请提供推荐ID', data: null };
-    }
-
-    try {
-      await this.recommendService.submitFeedback(body.recommendation_id, body.liked);
-      return { code: 200, msg: 'success', data: null };
-    } catch (error) {
-      console.error('提交反馈失败:', error);
-      return { code: 500, msg: error.message || '提交反馈失败', data: null };
     }
   }
 }

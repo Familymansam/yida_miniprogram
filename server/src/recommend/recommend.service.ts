@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
-import { LLMClient, Config } from 'coze-coding-dev-sdk';
+import { LLMClient, Config, ImageGenerationClient, S3Storage } from 'coze-coding-dev-sdk';
 import { ClothesService } from '../clothes/clothes.service';
-import { S3Storage } from 'coze-coding-dev-sdk';
+import axios from 'axios';
 
 const CATEGORY_LABELS: Record<string, string> = {
   top: '上装',
@@ -22,6 +22,20 @@ const SCENE_DESCRIPTIONS: Record<string, string> = {
   面试: '正式面试，专业稳重，给人信赖感',
 };
 
+export interface OutfitOption {
+  clothes_ids: number[];
+  clothes_list: Array<{
+    id: number;
+    name: string;
+    category: string;
+    category_label: string;
+    reason: string;
+  }>;
+  overall_reason: string;
+  image_url: string;
+  image_key: string;
+}
+
 @Injectable()
 export class RecommendService {
   private storage: S3Storage;
@@ -36,11 +50,15 @@ export class RecommendService {
     });
   }
 
-  async generateRecommendation(
+  /**
+   * 生成5套穿搭方案 + 每套的穿搭效果图
+   */
+  async generateOutfitCards(
     scene: string,
     sceneType: string,
     sceneText?: string,
-  ): Promise<{ id: number }> {
+    headers?: Record<string, string>,
+  ): Promise<{ options: OutfitOption[]; scene: string }> {
     // 1. 获取所有衣物
     const allClothes = await this.clothesService.getAllClothes();
 
@@ -68,34 +86,44 @@ export class RecommendService {
       sceneDescription = sceneText || scene;
     }
 
-    // 4. 调用LLM推荐
+    // 4. 调用LLM推荐5套搭配
     const config = new Config();
     const client = new LLMClient(config);
 
-    const systemPrompt = `你是一个专业的服装搭配师。根据用户的场景需求和衣橱中的衣物，为用户推荐一套合适的穿搭搭配。
+    const systemPrompt = `你是一个专业的服装搭配师。根据用户的场景需求和衣橱中的衣物，为用户推荐5套不同的穿搭搭配方案。
 
 要求：
-1. 从提供的衣橱中选择合适的衣物组合
+1. 从提供的衣橱中选择合适的衣物组合，5套方案要各有风格差异
 2. 每套搭配至少包含上装和下装，尽量包含鞋子和配饰
 3. 考虑颜色搭配的和谐性、风格的统一性、季节的适配性
-4. 为每件衣物说明选择理由
-5. 给出整体搭配说明和穿搭小贴士
+4. 每套方案给出整体风格描述（用于生成穿搭效果图）
 
-返回JSON格式，严格遵循以下结构：
-{
-  "clothes_list": [
-    {"id": 1, "reason": "白色T恤简洁百搭，是通勤内搭的不错选择"}
-  ],
-  "overall_reason": "这套搭配以简约为主，白色T恤搭配深色西裤...",
-  "tips": "可以搭配一条细腰带增加层次感"
-}`;
+返回JSON数组格式，严格遵循以下结构：
+[
+  {
+    "clothes_ids": [1, 2, 3],
+    "clothes_list": [
+      {"id": 1, "name": "白色T恤", "category": "top", "category_label": "上装", "reason": "简洁百搭"}
+    ],
+    "overall_reason": "简约休闲风，白色T恤搭配牛仔裤，干净利落",
+    "style_description": "A young man wearing a white crew-neck t-shirt paired with dark blue slim-fit jeans and white canvas sneakers, walking in a cozy cafe, warm soft lighting, casual relaxed atmosphere, full body shot, fashion photography"
+  }
+]
+
+style_description要求：
+- 用英文描述，包含人物穿着各单品的完整效果
+- 描述场景氛围（如cafe、park、office等）
+- 强调full body shot, fashion photography
+- 描述要具体到每件衣物的颜色、款式、材质
+
+只返回JSON数组，不要其他内容。`;
 
     const userPrompt = `场景需求：${sceneDescription}
 
 我的衣橱中有以下衣物：
 ${JSON.stringify(clothesDescList, null, 2)}
 
-请为我推荐一套搭配，只返回JSON。`;
+请为我推荐5套不同的搭配方案，只返回JSON数组。`;
 
     const messages = [
       { role: 'system' as const, content: systemPrompt },
@@ -104,156 +132,123 @@ ${JSON.stringify(clothesDescList, null, 2)}
 
     const response = await client.invoke(messages, {
       model: 'doubao-seed-2-0-lite-260215',
-      temperature: 0.7,
+      temperature: 0.8,
     });
 
     console.log('LLM推荐原始结果:', response.content);
 
     // 5. 解析结果
     let jsonStr = response.content.trim();
-    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      jsonStr = jsonMatch[0];
-    }
+    jsonStr = jsonStr.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
 
-    let recommendResult;
+    let outfitOptions: any[] = [];
     try {
-      recommendResult = JSON.parse(jsonStr);
-    } catch (e) {
-      console.error('解析推荐结果失败:', e);
-      recommendResult = {
-        clothes_list: allClothes.slice(0, 3).map((c) => ({ id: c.id, reason: '推荐搭配' })),
-        overall_reason: '智能推荐搭配',
-        tips: '',
-      };
-    }
-
-    // 6. 保存推荐记录到数据库
-    const supabase = getSupabaseClient();
-
-    // 构建outfit_data（衣物ID列表）
-    const clothesIds = (recommendResult.clothes_list || []).map((c: { id: number }) => c.id);
-
-    // 获取推荐衣物的详细信息
-    const recommendedClothes = allClothes.filter((c) => clothesIds.includes(c.id));
-
-    // 为图片生成签名URL
-    const clothesWithUrls = await Promise.all(
-      recommendedClothes.map(async (item) => {
-        if (item.image_key) {
-          try {
-            item.image_url = await this.storage.generatePresignedUrl({
-              key: item.image_key,
-              expireTime: 86400,
-            });
-          } catch (e) {
-            console.error('生成URL失败:', e);
-          }
+      const parsed = JSON.parse(jsonStr);
+      if (Array.isArray(parsed)) {
+        outfitOptions = parsed;
+      } else if (parsed && typeof parsed === 'object') {
+        outfitOptions = [parsed];
+      }
+    } catch {
+      const arrayMatch = jsonStr.match(/\[[\s\S]*\]/);
+      if (arrayMatch) {
+        try {
+          outfitOptions = JSON.parse(arrayMatch[0]);
+        } catch {
+          // fallback
         }
-        return item;
-      }),
-    );
-
-    // 构建衣物列表（包含选择理由）
-    const clothesList = clothesWithUrls.map((item) => {
-      const matched = (recommendResult.clothes_list || []).find(
-        (c: { id: number }) => c.id === item.id,
-      );
-      return {
-        id: item.id,
-        name: item.name,
-        category: item.category,
-        image_url: item.image_url,
-        reason: matched?.reason || '',
-      };
-    });
-
-    const { data: record, error } = await supabase
-      .from('recommendations')
-      .insert({
-        scene,
-        scene_text: sceneText || '',
-        scene_type: sceneType,
-        clothes_ids: clothesIds,
-        outfit_data: clothesList,
-        overall_reason: recommendResult.overall_reason || '',
-        tips: recommendResult.tips || '',
-      })
-      .select()
-      .single();
-
-    if (error) {
-      console.error('保存推荐记录失败:', error);
-      throw new Error(`保存推荐记录失败: ${error.message}`);
+      }
     }
 
-    return { id: record.id };
-  }
+    // 限制最多5套
+    outfitOptions = outfitOptions.slice(0, 5);
 
-  async getRecommendation(id: number) {
-    const supabase = getSupabaseClient();
-    const { data, error } = await supabase
-      .from('recommendations')
-      .select('*')
-      .eq('id', id)
-      .single();
-
-    if (error) {
-      console.error('获取推荐详情失败:', error);
-      throw new Error(`获取推荐详情失败: ${error.message}`);
+    if (outfitOptions.length === 0) {
+      throw new Error('AI搭配推荐解析失败');
     }
 
-    // 刷新签名URL
-    if (data.outfit_data && Array.isArray(data.outfit_data)) {
-      const updatedOutfit = await Promise.all(
-        data.outfit_data.map(async (item: any) => {
-          // 尝试从clothes表获取最新的image_key
-          if (item.id) {
-            const { data: clothesItem } = await supabase
-              .from('clothes')
-              .select('image_key, image_url')
-              .eq('id', item.id)
-              .single();
+    console.log(`解析出 ${outfitOptions.length} 套搭配方案`);
 
-            if (clothesItem?.image_key) {
-              try {
-                item.image_url = await this.storage.generatePresignedUrl({
-                  key: clothesItem.image_key,
-                  expireTime: 86400,
-                });
-              } catch (e) {
-                console.error('刷新URL失败:', e);
-              }
+    // 6. 为每套方案生成穿搭效果图（使用豆包最强图像模型）
+    const imageGenConfig = new Config();
+    const customHeaders = headers || {};
+    const imageClient = new ImageGenerationClient(imageGenConfig, customHeaders);
+
+    const results: OutfitOption[] = [];
+
+    // 并行生成所有效果图（2个一批，避免限流）
+    for (let i = 0; i < outfitOptions.length; i += 2) {
+      const batch = outfitOptions.slice(i, i + 2);
+      const batchResults = await Promise.all(
+        batch.map(async (option, idx) => {
+          const globalIdx = i + idx;
+          try {
+            const styleDesc = option.style_description || option.overall_reason || 'casual everyday outfit';
+            const prompt = `Fashion outfit photography, ${styleDesc}, professional fashion editorial style, well-lit studio quality, vibrant colors, detailed fabric textures, stylish composition`;
+
+            console.log(`方案${globalIdx + 1} 生成效果图 - prompt:`, prompt);
+
+            const imgResponse = await imageClient.generate({
+              prompt,
+              size: '2K',
+              watermark: false,
+            });
+
+            const helper = imageClient.getResponseHelper(imgResponse);
+
+            if (!helper.success || !helper.imageUrls?.[0]) {
+              console.error(`方案${globalIdx + 1} 效果图生成失败:`, helper.errorMessages);
+              return { option, imageUrl: '', imageKey: '' };
             }
+
+            const generatedUrl = helper.imageUrls[0];
+            console.log(`方案${globalIdx + 1} 效果图生成成功`);
+
+            // 下载并重新上传到TOS
+            const imageResponse = await axios.get(generatedUrl, { responseType: 'arraybuffer' });
+            const imageBuffer = Buffer.from(imageResponse.data);
+            const fileName = `outfit/outfit_${Date.now()}_${globalIdx}.png`;
+            const contentType = 'image/png';
+
+            const key = await this.storage.uploadFile({
+              fileContent: imageBuffer,
+              fileName,
+              contentType,
+            });
+
+            const url = await this.storage.generatePresignedUrl({
+              key,
+              expireTime: 86400 * 30,
+            });
+
+            console.log(`方案${globalIdx + 1} 效果图上传成功 - Key:`, key);
+            return { option, imageUrl: url, imageKey: key };
+          } catch (err) {
+            console.error(`方案${globalIdx + 1} 效果图生成异常:`, err);
+            return { option, imageUrl: '', imageKey: '' };
           }
-          return item;
         }),
       );
-      data.outfit_data = updatedOutfit;
+
+      for (const r of batchResults) {
+        const clothesList = (r.option.clothes_list || []).map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          category: c.category,
+          category_label: c.category_label || CATEGORY_LABELS[c.category] || c.category,
+          reason: c.reason || '',
+        }));
+
+        results.push({
+          clothes_ids: r.option.clothes_ids || [],
+          clothes_list: clothesList,
+          overall_reason: r.option.overall_reason || '',
+          image_url: r.imageUrl,
+          image_key: r.imageKey,
+        });
+      }
     }
 
-    return {
-      id: data.id,
-      scene: data.scene,
-      scene_text: data.scene_text,
-      clothes_list: data.outfit_data || [],
-      overall_reason: data.overall_reason || '',
-      tips: data.tips || '',
-    };
-  }
-
-  async submitFeedback(recommendationId: number, liked: boolean) {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.from('outfit_feedback').insert({
-      recommendation_id: recommendationId,
-      liked,
-    });
-
-    if (error) {
-      console.error('提交反馈失败:', error);
-      throw new Error(`提交反馈失败: ${error.message}`);
-    }
-
-    return true;
+    return { options: results, scene: sceneDescription };
   }
 }
