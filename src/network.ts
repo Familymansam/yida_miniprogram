@@ -16,10 +16,26 @@ export namespace Network {
         return `${PROJECT_DOMAIN}${url}`
     }
 
+    /** 获取当前用户ID（自动从本地存储读取） */
+    const getUserId = (): string => {
+        return Taro.getStorageSync('user_id') || ''
+    }
+
+    /** 合并用户认证header */
+    const withAuthHeaders = (headers?: Record<string, string>): Record<string, string> => {
+        const userId = getUserId()
+        const authHeaders: Record<string, string> = { ...headers }
+        if (userId) {
+            authHeaders['X-User-Id'] = userId
+        }
+        return authHeaders
+    }
+
     export const request: typeof Taro.request = option => {
         return Taro.request({
             ...option,
             url: createUrl(option.url),
+            header: withAuthHeaders(option.header as Record<string, string>),
         })
     }
 
@@ -27,6 +43,7 @@ export namespace Network {
         return Taro.uploadFile({
             ...option,
             url: createUrl(option.url),
+            header: withAuthHeaders(option.header as Record<string, string>),
         })
     }
 
@@ -34,6 +51,7 @@ export namespace Network {
         return Taro.downloadFile({
             ...option,
             url: createUrl(option.url),
+            header: withAuthHeaders(option.header as Record<string, string>),
         })
     }
 }

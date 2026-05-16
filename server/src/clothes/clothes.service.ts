@@ -187,6 +187,7 @@ export class ClothesService {
     season_tags: string[];
     style_tags: string[];
     brand: string;
+    user_id?: string;
   }) {
     const supabase = getSupabaseClient();
     const { data: result, error } = await supabase
@@ -200,6 +201,7 @@ export class ClothesService {
         season_tags: data.season_tags,
         style_tags: data.style_tags,
         brand: data.brand,
+        user_id: data.user_id || undefined,
       })
       .select()
       .single();
@@ -212,13 +214,18 @@ export class ClothesService {
     return result;
   }
 
-  async getClothesByCategory(category: string) {
+  async getClothesByCategory(category: string, userId?: string) {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from('clothes')
       .select('*')
-      .eq('category', category)
-      .order('created_at', { ascending: false });
+      .eq('category', category);
+
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false });
 
     if (error) {
       console.error('查询衣物失败:', error);
@@ -245,15 +252,18 @@ export class ClothesService {
     return listWithUrls;
   }
 
-  async deleteClothes(id: number) {
+  async deleteClothes(id: number, userId?: string) {
     const supabase = getSupabaseClient();
 
-    // 先获取衣物信息以删除存储中的图片
-    const { data: clothes } = await supabase
+    // 先获取衣物信息以删除存储中的图片，同时校验用户权限
+    let query = supabase
       .from('clothes')
       .select('image_key')
-      .eq('id', id)
-      .single();
+      .eq('id', id);
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { data: clothes } = await query.single();
 
     if (clothes?.image_key) {
       try {
@@ -263,7 +273,11 @@ export class ClothesService {
       }
     }
 
-    const { error } = await supabase.from('clothes').delete().eq('id', id);
+    let deleteQuery = supabase.from('clothes').delete().eq('id', id);
+    if (userId) {
+      deleteQuery = deleteQuery.eq('user_id', userId);
+    }
+    const { error } = await deleteQuery;
 
     if (error) {
       console.error('删除衣物失败:', error);
@@ -273,11 +287,15 @@ export class ClothesService {
     return true;
   }
 
-  async getClothesCount() {
+  async getClothesCount(userId?: string) {
     const supabase = getSupabaseClient();
-    const { count, error } = await supabase
+    let query = supabase
       .from('clothes')
       .select('*', { count: 'exact', head: true });
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { count, error } = await query;
 
     if (error) {
       console.error('获取衣物数量失败:', error);
@@ -287,10 +305,13 @@ export class ClothesService {
     return { total: count || 0 };
   }
 
-  async getClothesStats() {
+  async getClothesStats(userId?: string) {
     const supabase = getSupabaseClient();
-
-    const { data, error } = await supabase.from('clothes').select('category');
+    let query = supabase.from('clothes').select('category');
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { data, error } = await query;
 
     if (error) {
       console.error('获取衣物统计失败:', error);
@@ -361,12 +382,15 @@ export class ClothesService {
     return { url, key };
   }
 
-  async getAllClothes() {
+  async getAllClothes(userId?: string) {
     const supabase = getSupabaseClient();
-    const { data, error } = await supabase
+    let query = supabase
       .from('clothes')
-      .select('*')
-      .order('created_at', { ascending: false });
+      .select('*');
+    if (userId) {
+      query = query.eq('user_id', userId);
+    }
+    const { data, error } = await query.order('created_at', { ascending: false });
 
     if (error) {
       console.error('查询全部衣物失败:', error);

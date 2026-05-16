@@ -88,6 +88,9 @@ export default function CameraPage() {
       const res = await fetch('/api/clothes/upload', {
         method: 'POST',
         body: formData,
+        headers: {
+          'X-User-Id': Taro.getStorageSync('user_id') || '',
+        },
       })
 
       console.log('[UploadH5] fetch状态:', res.status, res.statusText)

@@ -58,9 +58,10 @@ export class RecommendService {
     sceneType: string,
     sceneText?: string,
     headers?: Record<string, string>,
+    userId?: string,
   ): Promise<{ options: OutfitOption[]; scene: string }> {
-    // 1. 获取所有衣物
-    const allClothes = await this.clothesService.getAllClothes();
+    // 1. 获取所有衣物（按用户隔离）
+    const allClothes = await this.clothesService.getAllClothes(userId);
 
     if (allClothes.length < 2) {
       throw new Error('衣物不足2件，无法生成推荐');

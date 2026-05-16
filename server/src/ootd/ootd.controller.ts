@@ -1,11 +1,4 @@
-import {
-  Controller,
-  Get,
-  Post,
-  Body,
-  Query,
-  HttpCode,
-} from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, HttpCode, Headers } from '@nestjs/common';
 import { OotdService } from './ootd.service';
 
 @Controller('ootd')
@@ -13,63 +6,46 @@ export class OotdController {
   constructor(private readonly ootdService: OotdService) {}
 
   @Get('today')
-  async getTodayOotd(@Query('date') date: string) {
-    console.log('获取今日OOTD请求 - date:', date);
+  async getTodayOotd(
+    @Query('date') date: string,
+    @Headers('x-user-id') userId: string,
+  ) {
     if (!date) {
       return { code: 400, msg: '请提供日期参数', data: null };
     }
-
-    try {
-      const result = await this.ootdService.getTodayOotd(date);
-      return { code: 200, msg: 'success', data: result };
-    } catch (error) {
-      console.error('获取今日OOTD失败:', error);
-      return { code: 500, msg: error.message || '获取OOTD失败', data: null };
-    }
+    const result = await this.ootdService.getTodayOotd(date, userId);
+    return { code: 200, msg: 'success', data: result };
   }
 
   @Post()
   @HttpCode(200)
   async createOotd(
-    @Body()
-    body: {
-      date: string;
-      recommendation_id?: number;
-      scene: string;
-      clothes_ids: number[];
-    },
+    @Body() body: { date: string; scene: string; clothes_ids: number[]; recommendation_id?: number },
+    @Headers('x-user-id') userId: string,
   ) {
-    console.log('创建OOTD请求:', JSON.stringify(body));
-    if (!body.date || !body.clothes_ids || body.clothes_ids.length === 0) {
-      return { code: 400, msg: '缺少必填字段', data: null };
+    if (!body.date) {
+      return { code: 400, msg: '请提供日期', data: null };
     }
-
-    try {
-      const result = await this.ootdService.createOotd(body);
-      console.log('创建OOTD成功:', JSON.stringify(result));
-      return { code: 200, msg: 'success', data: result };
-    } catch (error) {
-      console.error('创建OOTD失败:', error);
-      return { code: 500, msg: error.message || '创建OOTD失败', data: null };
-    }
+    const result = await this.ootdService.createOotd({
+      date: body.date,
+      scene: body.scene,
+      clothes_ids: body.clothes_ids,
+      recommendation_id: body.recommendation_id,
+      user_id: userId || undefined,
+    });
+    return { code: 200, msg: 'success', data: result };
   }
 
   @Get('list')
   async getOotdList(
     @Query('start_date') startDate: string,
     @Query('end_date') endDate: string,
+    @Headers('x-user-id') userId: string,
   ) {
-    console.log('获取OOTD列表请求 - start:', startDate, 'end:', endDate);
     if (!startDate || !endDate) {
-      return { code: 400, msg: '请提供日期范围', data: null };
+      return { code: 400, msg: '请提供起止日期', data: null };
     }
-
-    try {
-      const list = await this.ootdService.getOotdList(startDate, endDate);
-      return { code: 200, msg: 'success', data: { list } };
-    } catch (error) {
-      console.error('获取OOTD列表失败:', error);
-      return { code: 500, msg: error.message || '获取OOTD列表失败', data: null };
-    }
+    const result = await this.ootdService.getOotdList(startDate, endDate, userId);
+    return { code: 200, msg: 'success', data: result };
   }
 }

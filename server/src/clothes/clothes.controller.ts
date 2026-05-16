@@ -11,6 +11,7 @@ import {
   HttpCode,
   ParseIntPipe,
   Req,
+  Headers,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ClothesService } from './clothes.service';
@@ -82,8 +83,9 @@ export class ClothesController {
       style_tags: string[];
       brand: string;
     },
+    @Headers('x-user-id') userId: string,
   ) {
-    console.log('创建衣物请求:', JSON.stringify(body));
+    console.log('创建衣物请求 - user_id:', userId, JSON.stringify(body));
     if (!body.name || !body.category || !body.image_url) {
       return { code: 400, msg: '缺少必填字段', data: null };
     }
@@ -97,6 +99,7 @@ export class ClothesController {
       season_tags: body.season_tags || [],
       style_tags: body.style_tags || [],
       brand: body.brand || '',
+      user_id: userId || undefined,
     });
     console.log('创建衣物成功:', JSON.stringify(result));
     return { code: 200, msg: 'success', data: result };
@@ -118,8 +121,9 @@ export class ClothesController {
         brand: string;
       }[];
     },
+    @Headers('x-user-id') userId: string,
   ) {
-    console.log('批量创建衣物请求:', JSON.stringify(body));
+    console.log('批量创建衣物请求 - user_id:', userId, 'items:', body.items?.length);
     if (!body.items || !Array.isArray(body.items) || body.items.length === 0) {
       return { code: 400, msg: '请提供衣物列表', data: null };
     }
@@ -143,6 +147,7 @@ export class ClothesController {
           season_tags: item.season_tags || [],
           style_tags: item.style_tags || [],
           brand: item.brand || '',
+          user_id: userId || undefined,
         });
         results.push(result);
       } catch (err: any) {
@@ -159,31 +164,37 @@ export class ClothesController {
   }
 
   @Get()    
-  async getClothes(@Query('category') category: string) {
-    console.log('查询衣物请求 - category:', category);
+  async getClothes(
+    @Query('category') category: string,
+    @Headers('x-user-id') userId: string,
+  ) {
+    console.log('查询衣物请求 - user_id:', userId, 'category:', category);
     if (!category) {
       return { code: 400, msg: '请提供品类参数', data: null };
     }
-    const list = await this.clothesService.getClothesByCategory(category);
+    const list = await this.clothesService.getClothesByCategory(category, userId);
     return { code: 200, msg: 'success', data: { list } };
   }
 
   @Get('count')
-  async getClothesCount() {
-    const result = await this.clothesService.getClothesCount();
+  async getClothesCount(@Headers('x-user-id') userId: string) {
+    const result = await this.clothesService.getClothesCount(userId);
     return { code: 200, msg: 'success', data: result };
   }
 
   @Get('stats')
-  async getClothesStats() {
-    const result = await this.clothesService.getClothesStats();
+  async getClothesStats(@Headers('x-user-id') userId: string) {
+    const result = await this.clothesService.getClothesStats(userId);
     return { code: 200, msg: 'success', data: result };
   }
 
   @Delete(':id')
-  async deleteClothes(@Param('id', ParseIntPipe) id: number) {
-    console.log('删除衣物请求 - id:', id);
-    await this.clothesService.deleteClothes(id);
+  async deleteClothes(
+    @Param('id', ParseIntPipe) id: number,
+    @Headers('x-user-id') userId: string,
+  ) {
+    console.log('删除衣物请求 - user_id:', userId, 'id:', id);
+    await this.clothesService.deleteClothes(id, userId);
     return { code: 200, msg: 'success', data: null };
   }
 }

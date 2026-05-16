@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, timestamp, integer, jsonb, index, boolean, text } from "drizzle-orm/pg-core"
+import { pgTable, serial, varchar, timestamp, integer, jsonb, index, boolean, text, uuid } from "drizzle-orm/pg-core"
 
 
 export const healthCheck = pgTable("health_check", {
@@ -6,11 +6,29 @@ export const healthCheck = pgTable("health_check", {
 	updatedAt: timestamp("updated_at", { withTimezone: true, mode: 'string' }).defaultNow(),
 });
 
+// 用户表
+export const users = pgTable(
+	"users",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		openid: varchar("openid", { length: 128 }).unique(),
+		device_id: varchar("device_id", { length: 128 }).unique(),
+		nickname: varchar("nickname", { length: 100 }).default(""),
+		avatar_url: text("avatar_url").default(""),
+		created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		index("users_openid_idx").on(table.openid),
+		index("users_device_id_idx").on(table.device_id),
+	]
+);
+
 // 衣物表
 export const clothes = pgTable(
 	"clothes",
 	{
 		id: serial().primaryKey(),
+		user_id: uuid("user_id").references(() => users.id),
 		name: varchar("name", { length: 100 }).notNull().default("未命名"), // 衣物名称
 		image_url: text("image_url"), // 图片访问URL（签名URL，动态生成）
 		image_key: varchar("image_key", { length: 500 }).notNull().default(""), // TOS对象存储key
@@ -32,6 +50,7 @@ export const ootdRecords = pgTable(
 	"ootd_records",
 	{
 		id: serial().primaryKey(),
+		user_id: uuid("user_id").references(() => users.id),
 		date: varchar("date", { length: 10 }).notNull(), // YYYY-MM-DD格式
 		scene: varchar("scene", { length: 50 }), // 场景标签
 		clothes_ids: jsonb("clothes_ids").$type<number[]>().default([]), // 搭配的衣物ID数组
@@ -50,6 +69,7 @@ export const recommendations = pgTable(
 	"recommendations",
 	{
 		id: serial().primaryKey(),
+		user_id: uuid("user_id").references(() => users.id),
 		scene: varchar("scene", { length: 50 }).notNull(), // 场景: 通勤/约会/休闲/运动/聚会/面试/自定义
 		scene_type: varchar("scene_type", { length: 20 }).notNull().default("tag"), // tag或text
 		scene_text: text("scene_text").default(""), // 自定义场景文字描述
