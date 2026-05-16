@@ -144,11 +144,11 @@ export default function WardrobePage() {
           <View className="grid grid-cols-2 gap-3">
             {clothesList.map((item) => (
               <Card key={item.id} className="bg-white overflow-hidden">
-                <View className="relative">
+                <View className="relative w-full" style={{ paddingBottom: '100%' }}>
                   <Image
                     src={item.image_url}
-                    className="w-full aspect-square object-cover"
                     mode="aspectFill"
+                    style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
                   />
                   <View
                     className="absolute top-2 right-2 bg-black bg-opacity-40 rounded-full p-1"
