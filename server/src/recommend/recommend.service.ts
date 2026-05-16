@@ -173,8 +173,6 @@ ${JSON.stringify(clothesDescList, null, 2)}
     const imageGenConfig = new Config();
     const customHeaders = headers || {};
     const imageClient = new ImageGenerationClient(imageGenConfig, customHeaders);
-    // 覆盖默认模型，使用更快的 seedream 3.0
-    (imageClient as any).model = 'doubao-seedream-3-0-t2i-250415';
 
     const results: OutfitOption[] = [];
 
