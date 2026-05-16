@@ -258,6 +258,8 @@ export default function IndexPage() {
 
   const currentCard = currentIndex < outfitCards.length ? outfitCards[currentIndex] : null
   const nextCard = currentIndex + 1 < outfitCards.length ? outfitCards[currentIndex + 1] : null
+  // 卡片容器高度：基于屏幕宽度计算（减去页面padding 32px），卡片的 paddingBottom 为 120%
+  const cardHeight = (screenWidth - 32) * 1.2
 
   return (
     <View className="min-h-screen bg-orange-50">
@@ -386,12 +388,12 @@ export default function IndexPage() {
           </View>
 
           {currentCard ? (
-            <View className="relative">
+            <View className="relative" style={{ height: cardHeight }}>
               {/* 下一张卡片（底层） */}
               {nextCard && (
                 <View
                   className="absolute top-0 left-0 right-0"
-                  style={{ zIndex: 1, transform: 'scale(0.95)', opacity: 0.6 }}
+                  style={{ zIndex: 1, padding: '0 6px', transform: 'scale(0.94) translateY(12px)', opacity: 0.5 }}
                 >
                   <Card className="bg-white overflow-hidden">
                     <View className="relative" style={{ paddingBottom: '120%' }}>
@@ -413,6 +415,7 @@ export default function IndexPage() {
 
               {/* 当前卡片（顶层，可拖拽） */}
               <View
+                className="absolute top-0 left-0 right-0"
                 style={{
                   zIndex: 10,
                   transition: swiping ? 'transform 0.3s, opacity 0.3s' : 'none',
