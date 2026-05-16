@@ -3,7 +3,6 @@ import Taro, { useDidShow } from '@tarojs/taro'
 import { useState, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Plus, Trash2 } from 'lucide-react-taro'
@@ -161,20 +160,6 @@ export default function WardrobePage() {
                   <Text className="block text-sm font-medium text-slate-800 truncate">
                     {item.name}
                   </Text>
-                  <View className="flex flex-row flex-wrap gap-1 mt-1">
-                    {item.color_tags?.slice(0, 3).map((tag) => (
-                      <Badge key={tag} className="bg-slate-100 text-slate-600 text-xs">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </View>
-                  <View className="flex flex-row flex-wrap gap-1 mt-1">
-                    {item.season_tags?.slice(0, 2).map((tag) => (
-                      <Badge key={tag} className="bg-orange-50 text-orange-600 text-xs">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </View>
                 </CardContent>
               </Card>
             ))}
