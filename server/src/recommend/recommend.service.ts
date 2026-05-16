@@ -51,7 +51,7 @@ export class RecommendService {
   }
 
   /**
-   * 生成5套穿搭方案 + 每套的穿搭效果图
+   * 生成3套穿搭方案 + 每套的穿搭效果图
    */
   async generateOutfitCards(
     scene: string,
@@ -62,8 +62,8 @@ export class RecommendService {
     // 1. 获取所有衣物
     const allClothes = await this.clothesService.getAllClothes();
 
-    if (allClothes.length < 3) {
-      throw new Error('衣物不足3件，无法生成推荐');
+    if (allClothes.length < 2) {
+      throw new Error('衣物不足2件，无法生成推荐');
     }
 
     // 2. 构建衣物描述
@@ -90,10 +90,10 @@ export class RecommendService {
     const config = new Config();
     const client = new LLMClient(config);
 
-    const systemPrompt = `你是一个专业的服装搭配师。根据用户的场景需求和衣橱中的衣物，为用户推荐5套不同的穿搭搭配方案。
+    const systemPrompt = `你是一个专业的服装搭配师。根据用户的场景需求和衣橱中的衣物，为用户推荐3套不同的穿搭搭配方案。
 
 要求：
-1. 从提供的衣橱中选择合适的衣物组合，5套方案要各有风格差异
+1. 从提供的衣橱中选择合适的衣物组合，3套方案要各有风格差异
 2. 每套搭配至少包含上装和下装，尽量包含鞋子和配饰
 3. 考虑颜色搭配的和谐性、风格的统一性、季节的适配性
 4. 每套方案给出整体风格描述（用于生成穿搭效果图）
@@ -123,7 +123,7 @@ style_description要求：
 我的衣橱中有以下衣物：
 ${JSON.stringify(clothesDescList, null, 2)}
 
-请为我推荐5套不同的搭配方案，只返回JSON数组。`;
+请为我推荐3套不同的搭配方案，只返回JSON数组。`;
 
     const messages = [
       { role: 'system' as const, content: systemPrompt },
@@ -160,8 +160,8 @@ ${JSON.stringify(clothesDescList, null, 2)}
       }
     }
 
-    // 限制最多5套
-    outfitOptions = outfitOptions.slice(0, 5);
+    // 限制最多3套
+    outfitOptions = outfitOptions.slice(0, 3);
 
     if (outfitOptions.length === 0) {
       throw new Error('AI搭配推荐解析失败');
@@ -169,45 +169,44 @@ ${JSON.stringify(clothesDescList, null, 2)}
 
     console.log(`解析出 ${outfitOptions.length} 套搭配方案`);
 
-    // 6. 为每套方案生成穿搭效果图（使用豆包最强图像模型）
+    // 6. 为每套方案生成穿搭效果图（使用豆包seedream 3.0，平衡速度与质量）
     const imageGenConfig = new Config();
     const customHeaders = headers || {};
     const imageClient = new ImageGenerationClient(imageGenConfig, customHeaders);
+    // 覆盖默认模型，使用更快的 seedream 3.0
+    (imageClient as any).model = 'doubao-seedream-3-0-t2i-250415';
 
     const results: OutfitOption[] = [];
 
-    // 并行生成所有效果图（2个一批，避免限流）
-    for (let i = 0; i < outfitOptions.length; i += 2) {
-      const batch = outfitOptions.slice(i, i + 2);
-      const batchResults = await Promise.all(
-        batch.map(async (option, idx) => {
-          const globalIdx = i + idx;
-          try {
-            const styleDesc = option.style_description || option.overall_reason || 'casual everyday outfit';
-            const prompt = `Fashion outfit photography, ${styleDesc}, professional fashion editorial style, well-lit studio quality, vibrant colors, detailed fabric textures, stylish composition`;
+    // 全部并行生成（3张）
+    const imageResults = await Promise.all(
+      outfitOptions.map(async (option, idx) => {
+        try {
+          const styleDesc = option.style_description || option.overall_reason || 'casual everyday outfit';
+          const prompt = `Fashion outfit photography, ${styleDesc}, professional fashion editorial style, well-lit studio quality, vibrant colors, detailed fabric textures, stylish composition`;
 
-            console.log(`方案${globalIdx + 1} 生成效果图 - prompt:`, prompt);
+          console.log(`方案${idx + 1} 生成效果图 - prompt:`, prompt);
 
-            const imgResponse = await imageClient.generate({
+          const imgResponse = await imageClient.generate({
               prompt,
-              size: '2K',
+              size: '1024x1024',
               watermark: false,
             });
 
-            const helper = imageClient.getResponseHelper(imgResponse);
+          const helper = imageClient.getResponseHelper(imgResponse);
 
-            if (!helper.success || !helper.imageUrls?.[0]) {
-              console.error(`方案${globalIdx + 1} 效果图生成失败:`, helper.errorMessages);
+          if (!helper.success || !helper.imageUrls?.[0]) {
+              console.error(`方案${idx + 1} 效果图生成失败:`, helper.errorMessages);
               return { option, imageUrl: '', imageKey: '' };
             }
 
             const generatedUrl = helper.imageUrls[0];
-            console.log(`方案${globalIdx + 1} 效果图生成成功`);
+            console.log(`方案${idx + 1} 效果图生成成功`);
 
             // 下载并重新上传到TOS
             const imageResponse = await axios.get(generatedUrl, { responseType: 'arraybuffer' });
             const imageBuffer = Buffer.from(imageResponse.data);
-            const fileName = `outfit/outfit_${Date.now()}_${globalIdx}.png`;
+            const fileName = `outfit/outfit_${Date.now()}_${idx}.png`;
             const contentType = 'image/png';
 
             const key = await this.storage.uploadFile({
@@ -221,32 +220,31 @@ ${JSON.stringify(clothesDescList, null, 2)}
               expireTime: 86400 * 30,
             });
 
-            console.log(`方案${globalIdx + 1} 效果图上传成功 - Key:`, key);
+            console.log(`方案${idx + 1} 效果图上传成功 - Key:`, key);
             return { option, imageUrl: url, imageKey: key };
           } catch (err) {
-            console.error(`方案${globalIdx + 1} 效果图生成异常:`, err);
+            console.error(`方案${idx + 1} 效果图生成异常:`, err);
             return { option, imageUrl: '', imageKey: '' };
           }
         }),
       );
 
-      for (const r of batchResults) {
-        const clothesList = (r.option.clothes_list || []).map((c: any) => ({
-          id: c.id,
-          name: c.name,
-          category: c.category,
-          category_label: c.category_label || CATEGORY_LABELS[c.category] || c.category,
-          reason: c.reason || '',
-        }));
+    for (const r of imageResults) {
+      const clothesList = (r.option.clothes_list || []).map((c: any) => ({
+        id: c.id,
+        name: c.name,
+        category: c.category,
+        category_label: c.category_label || CATEGORY_LABELS[c.category] || c.category,
+        reason: c.reason || '',
+      }));
 
-        results.push({
-          clothes_ids: r.option.clothes_ids || [],
-          clothes_list: clothesList,
-          overall_reason: r.option.overall_reason || '',
-          image_url: r.imageUrl,
-          image_key: r.imageKey,
-        });
-      }
+      results.push({
+        clothes_ids: r.option.clothes_ids || [],
+        clothes_list: clothesList,
+        overall_reason: r.option.overall_reason || '',
+        image_url: r.imageUrl,
+        image_key: r.imageKey,
+      });
     }
 
     return { options: results, scene: sceneDescription };

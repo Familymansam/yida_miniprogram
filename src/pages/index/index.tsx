@@ -330,14 +330,14 @@ export default function IndexPage() {
             </View>
           </View>
 
-          {clothesCount < 5 && (
+          {clothesCount < 3 && (
             <View className="px-4">
               <Card className="bg-orange-50 border-orange-200">
                 <CardContent className="p-4">
                   <View className="flex flex-row items-center justify-between">
                     <View className="flex-1">
                       <Text className="block text-sm font-semibold text-orange-700 mb-1">
-                        先录5件试试？
+                        先录3件试试？
                       </Text>
                       <Text className="block text-xs text-orange-600">
                         随时可以补，录入越多推荐越准
