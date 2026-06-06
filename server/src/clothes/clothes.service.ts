@@ -104,6 +104,40 @@ export class ClothesService {
 
       let parsedItems: any[] = [];
 
+      // 修复 LLM 输出的常见 JSON 格式错误
+      // 模式1: "category":"accessory":"黑框眼镜" → "category":"accessory","name":"黑框眼镜"
+      // 模式2: "accessory":"name":"黑框眼镜" → "accessory","name":"黑框眼镜"
+      const fixMalformedJson = (str: string): string => {
+        const categories = ['accessory', 'top', 'bottom', 'outerwear', 'shoes', 'bag'];
+        let result = str;
+
+        // Fix: "category":"accessory":"someName" → "category":"accessory","name":"someName"
+        for (const cat of categories) {
+          const regex = new RegExp('"category":"' + cat + '":"', 'g');
+          result = result.replace(regex, '"category":"' + cat + '","name":"');
+        }
+
+        // Fix: "accessory":"name":"someName" → "accessory","name":"someName"
+        for (const cat of categories) {
+          const regex = new RegExp('"' + cat + '":"name":', 'g');
+          result = result.replace(regex, '"' + cat + '","name":');
+        }
+
+        // Fix: generic "key":"value":"value2" → "key":"value","name":"value2"
+        for (let i = 0; i < 5; i++) {
+          const prev = result;
+          result = result.replace(
+            /"([^"]{1,40})":"([^"]{1,60})":"([^"]{1,60})"/g,
+            '"$1":"$2","name":"$3"'
+          );
+          if (prev === result) break;
+        }
+
+        return result;
+      };
+
+      jsonStr = fixMalformedJson(jsonStr);
+
       // 先尝试直接解析
       try {
         const parsed = JSON.parse(jsonStr);
