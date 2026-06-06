@@ -11,23 +11,23 @@ page {
 :root,
 page,
 root-portal {
-  --background: lab(100% 0 0);
-  --foreground: lab(2.75381% 0 0);
-  --card: lab(100% 0 0);
+  --background: #FFFFFF;
+  --foreground: #000000;
+  --card: #F7F7F7;
   --card-foreground: lab(2.75381% 0 0);
   --popover: lab(100% 0 0);
   --popover-foreground: lab(2.75381% 0 0);
-  --primary: #F97316;
-  --primary-foreground: #FFFFFF;
+  --primary: #000000;
+  --primary-foreground: #ffffff;
   --secondary: #FFF7ED;
   --secondary-foreground: #1E293B;
-  --muted: lab(96.52% -0.0000298023 0.0000119209);
-  --muted-foreground: lab(48.496% 0 0);
+  --muted: #F0F0F0;
+  --muted-foreground: #737373;
   --accent: lab(96.52% -0.0000298023 0.0000119209);
   --accent-foreground: lab(7.78201% -0.0000149012 0);
-  --destructive: lab(48.4493% 77.4328 61.5452);
+  --destructive: #ef4444;
   --destructive-foreground: lab(96.4152% 3.22586 1.14673);
-  --border: lab(90.952% 0 -0.0000119209);
+  --border: #000000;
   --input: lab(90.952% 0 -0.0000119209);
   --ring: lab(66.128% -0.0000298023 0.0000119209);
   --sidebar: lab(98.26% 0 0);
@@ -44,6 +44,13 @@ root-portal {
   --code-number: lab(48.96% 0 0);
   --selection: lab(2.75381% 0 0);
   --selection-foreground: lab(100% 0 0);
+  --primary-container: #F5F5F5;
+  --surface-container-lowest: #FAFAFA;
+  --surface-container-high: #E8E8E8;
+  --surface-container-highest: #E0E0E0;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --outline-variant: #D4D4D4;
   --tw-shadow: 0 0 #0000;
   --tw-shadow-color: initial;
   --tw-shadow-alpha: 100%;
@@ -136,6 +143,30 @@ root-portal {
   --color-selection-foreground: var(--selection-foreground);
   --color-code: var(--code);
   --radius-full: 9999px;
+  --color-primary-container: var(--primary-container);
+  --color-on-primary: var(--primary-foreground);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface: var(--card);
+  --color-surface-container: var(--muted);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-on-surface: var(--foreground);
+  --color-on-surface-variant: var(--muted-foreground);
+  --color-success: var(--success);
+  --color-error: var(--destructive);
+  --color-warning: var(--warning);
+  --color-outline: var(--border);
+  --color-outline-variant: var(--outline-variant);
+  --shadow-card: none;
+  --shadow-float: none;
+  --shadow-dialog: 0 1px 0 rgba(0,0,0,0.08);
+  --radius-sm: 0.125rem;
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.75rem;
+  --font-sans: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+
 }
 
 page,

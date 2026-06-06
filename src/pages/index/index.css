@@ -1,3 +1,56 @@
-.viewer {
-  height: 100vh;
+/* 极简清单风 - 细线边框卡片 */
+.inv-card {
+  border: 1px solid #000;
+  background: #fff;
+}
+
+/* 游戏化数量标识 */
+.inv-qty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  border: 1px solid #000;
+  padding: 0 0.25rem;
+}
+
+/* SKU 编码风格微文本 */
+.sku-text {
+  font-family: "Space Grotesk", monospace;
+  font-size: 0.5625rem;
+  letter-spacing: 0.05em;
+  color: #999;
+}
+
+/* 极粗标题 */
+.title-heavy {
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* 英文全大写副标题 */
+.subtitle-uppercase {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #999;
+}
+
+/* 品类Tab按钮 */
+.category-tab-active {
+  background-color: #000;
+  color: #fff;
+  border-color: #000;
+}
+
+.category-tab-inactive {
+  background-color: #fff;
+  color: #000;
+  border-color: #000;
 }

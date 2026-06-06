@@ -89,7 +89,7 @@ export default function OutfitPage() {
     }
   }
 
-  const handleSaveOotd = async () => {
+  const handleSaveOutfit = async () => {
     if (!outfit) return
     setSaving(true)
     try {
@@ -104,14 +104,14 @@ export default function OutfitPage() {
           clothes_ids: outfit.clothes_list.map((c) => c.id),
         },
       })
-      console.log('保存OOTD响应:', res.data)
+      console.log('收藏穿搭响应:', res.data)
       if (res.data?.code === 200) {
-        Taro.showToast({ title: '已记录今日穿搭', icon: 'success' })
+        Taro.showToast({ title: '已收藏穿搭', icon: 'success' })
       } else {
-        Taro.showToast({ title: res.data?.msg || '保存失败', icon: 'none' })
+        Taro.showToast({ title: res.data?.msg || '收藏失败', icon: 'none' })
       }
     } catch (err) {
-      console.error('保存OOTD失败:', err)
+      console.error('收藏穿搭失败:', err)
       Taro.showToast({ title: '网络错误', icon: 'none' })
     } finally {
       setSaving(false)
@@ -224,10 +224,10 @@ export default function OutfitPage() {
           </Button>
         </View>
 
-        {/* 保存为今日OOTD */}
+        {/* 收藏穿搭 */}
         <Button
           className="w-full bg-orange-500 text-white rounded-xl py-3"
-          onClick={handleSaveOotd}
+          onClick={handleSaveOutfit}
           disabled={saving}
         >
           <View className="flex flex-row items-center justify-center gap-2">

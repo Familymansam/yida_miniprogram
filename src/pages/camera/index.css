@@ -1,0 +1,85 @@
+/* 极简清单风 - 细线边框卡片 */
+.inv-card {
+  border: 1px solid #000;
+  background: #fff;
+}
+
+/* 游戏化数量标识 */
+.inv-qty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.25rem;
+  height: 1.125rem;
+  padding: 0 0.5rem;
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: #000;
+  color: #fff;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+/* SKU 编码风格微文本 */
+.sku-text {
+  font-family: "Space Grotesk", monospace;
+  font-size: 0.5625rem;
+  letter-spacing: 0.05em;
+  color: #999;
+}
+
+/* 极粗标题 */
+.title-heavy {
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+/* 英文全大写副标题 */
+.subtitle-uppercase {
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: #999;
+}
+
+/* 药丸标签 */
+.pill-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 1.125rem;
+  padding: 0 0.5rem;
+  font-size: 0.5625rem;
+  font-weight: 600;
+  border: 1px solid #000;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+.pill-tag.is-active {
+  background: #000;
+  color: #fff;
+}
+
+/* 取景框内提示闪烁 */
+@keyframes blink-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+.blink-hint {
+  animation: blink-soft 2s ease-in-out infinite;
+}
+
+/* 识别结果展开动画 */
+.item-detail {
+  max-height: 0;
+  overflow: hidden;
+  transition: max-height 0.3s ease;
+}
+.item-detail.expanded {
+  max-height: 500px;
+}
