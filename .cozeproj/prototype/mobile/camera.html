@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 — 极简清单风：纯黑主色 === */
+      --color-primary:              #000000;
+      --color-primary-container:    #F5F5F5;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 — 高调纯白基底，微灰色阶 === */
+      --color-background:                 #FFFFFF;
+      --color-surface-container-lowest:   #FAFAFA;
+      --color-surface:                    #F7F7F7;
+      --color-surface-container:          #F0F0F0;
+      --color-surface-container-high:     #E8E8E8;
+      --color-surface-container-highest:  #E0E0E0;
+      /* === 文字 === */
+      --color-on-surface:           #000000;
+      --color-on-surface-variant:   #737373;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 — 极简细线风格 === */
+      --color-outline:          #000000;
+      --color-outline-variant:  #D4D4D4;
+      /* === 圆角 — 极简克制，接近直角 === */
+      --radius-sm:   0.125rem;
+      --radius-md:   0.25rem;
+      --radius-lg:   0.375rem;
+      --radius-xl:   0.5rem;
+      --radius-2xl:  0.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 — 扁平化，无阴影 === */
+      --shadow-card:   none;
+      --shadow-float:  none;
+      --shadow-dialog: 0 1px 0 rgba(0,0,0,0.08);
+      /* === 字体 === */
+      --font-sans: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+    /* 极简清单风 - 细线边框卡片 */
+    .inv-card {
+      border: 1px solid #000;
+      background: #fff;
+    }
+    /* 游戏化数量标识 */
+    .inv-qty {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      font-size: 0.625rem;
+      font-weight: 700;
+      border: 1px solid #000;
+      padding: 0 0.25rem;
+    }
+    /* SKU 编码风格微文本 */
+    .sku-text {
+      font-family: "Space Grotesk", monospace;
+      font-size: 0.5625rem;
+      letter-spacing: 0.05em;
+      color: #999;
+    }
+    /* 极粗标题 */
+    .title-heavy {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    /* 英文全大写副标题 */
+    .subtitle-uppercase {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #999;
+    }
+    /* 药丸形标签 - 黑底白字 */
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      height: 1.125rem;
+      padding: 0 0.5rem;
+      font-size: 0.5625rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: #000;
+      color: #fff;
+      border-radius: 9999px;
+      white-space: nowrap;
+    }
+    /* 拍照按钮 - 黑底白字圆形 */
+    .btn-capture {
+      width: 3.5rem;
+      height: 3.5rem;
+      border-radius: 50%;
+      background: #000;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      cursor: pointer;
+    }
+    /* 相册按钮 - 白底黑字细线边框圆形 */
+    .btn-album {
+      width: 3.5rem;
+      height: 3.5rem;
+      border-radius: 50%;
+      background: #fff;
+      color: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #000;
+      cursor: pointer;
+    }
+    /* 识别结果卡片展开/收起动画 */
+    .item-detail {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+    .item-detail.expanded {
+      max-height: 300px;
+    }
+    /* 取景框内提示闪烁 */
+    @keyframes blink-soft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    .blink-hint {
+      animation: blink-soft 2s ease-in-out infinite;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans flex flex-col min-h-[100dvh]">
+
+  <!-- 顶部返回栏 -->
+  <header class="bg-background sticky top-0 z-40 h-12 flex items-center px-4 border-b border-black">
+    <button id="btn-back" class="w-9 h-9 flex items-center justify-center text-on-surface hover:text-on-surface-variant transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <div class="flex-1 flex flex-col items-center justify-center">
+      <span class="text-on-surface subtitle-uppercase" style="font-size:0.75rem; letter-spacing:0.2em; font-weight:700;">ADD ITEM</span>
+    </div>
+    <div class="w-9 h-9"></div>
+  </header>
+
+  <!-- @main-content:start -->
+  <main class="flex-1 overflow-y-auto pb-20">
+
+    <!-- 拍照/选图区域 -->
+    <section id="camera-area" class="px-4 pt-4">
+      <!-- 取景框 -->
+      <div id="viewfinder" class="w-full aspect-[3/4] border border-black flex flex-col items-center justify-center relative bg-white">
+        <!-- 未拍照状态 - 提示文字 -->
+        <div id="camera-placeholder" class="flex flex-col items-center gap-3">
+          <i data-lucide="camera" class="w-10 h-10 text-on-surface-variant"></i>
+          <p class="text-sm text-on-surface-variant blink-hint">点击拍照或选择图片</p>
+        </div>
+        <!-- 拍照后预览图（初始隐藏） -->
+        <img id="camera-preview" src="" alt="拍摄的服装照片" data-category="服饰时尚"
+             class="w-full h-full object-cover hidden absolute inset-0" />
+        <!-- 重拍按钮（初始隐藏） -->
+        <button id="btn-retake" class="hidden absolute top-3 right-3 w-8 h-8 bg-white border border-black flex items-center justify-center">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+        <!-- 识别中状态（初始隐藏） -->
+        <div id="ai-loading" class="hidden absolute inset-0 bg-white/80 flex flex-col items-center justify-center gap-2">
+          <div class="w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin"></div>
+          <p class="text-xs font-medium tracking-wide">AI 识别中...</p>
+        </div>
+      </div>
+
+      <!-- 拍照 & 相册按钮 -->
+      <div id="camera-actions" class="flex items-center justify-center gap-8 mt-5">
+        <button id="btn-camera" class="btn-capture" aria-label="拍照">
+          <i data-lucide="camera" class="w-5 h-5"></i>
+        </button>
+        <button id="btn-album" class="btn-album" aria-label="从相册选择">
+          <i data-lucide="image" class="w-5 h-5"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- AI识别结果区 -->
+    <section id="ai-results" class="px-4 mt-6">
+      <!-- 区域标题 -->
+      <div class="flex items-center gap-2 mb-3">
+        <span class="inv-qty">3</span>
+        <span class="text-on-surface subtitle-uppercase">识别结果</span>
+      </div>
+
+      <!-- 列表-识别单品1 -->
+      <div class="inv-card mb-3" data-item-id="item-1">
+        <div class="flex p-3 gap-3 cursor-pointer item-header" data-target="detail-1">
+          <!-- 左侧1:1商品图 -->
+          <div class="w-20 h-20 flex-shrink-0 border border-black overflow-hidden bg-white">
+            <img src="https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=200&h=200&fit=crop" alt="白色棉质衬衫" data-category="服饰时尚" class="w-full h-full object-cover" />
+          </div>
+          <!-- 右侧信息清单 -->
+          <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+            <div>
+              <span class="text-on-surface subtitle-uppercase" style="font-size:0.5625rem;">TOP</span>
+              <p class="text-sm font-bold text-on-surface mt-0.5 leading-tight">白色棉质衬衫</p>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <span class="pill-tag">白色</span>
+              <span class="pill-tag">春夏</span>
+              <span class="pill-tag">简约</span>
+            </div>
+            <p class="sku-text mt-1">SKU: TOP-WHT-SS-001</p>
+          </div>
+          <!-- 展开箭头 -->
+          <div class="flex items-center">
+            <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant transition-transform item-chevron"></i>
+          </div>
+        </div>
+        <!-- 展开编辑区（默认收起） -->
+        <div id="detail-1" class="item-detail border-t border-black/10">
+          <div class="p-3 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">品类</span>
+              <input type="text" value="TOP" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">名称</span>
+              <input type="text" value="白色棉质衬衫" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">颜色</span>
+              <input type="text" value="白色" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">季节</span>
+              <input type="text" value="春夏" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">风格</span>
+              <input type="text" value="简约" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-识别单品2 -->
+      <div class="inv-card mb-3" data-item-id="item-2">
+        <div class="flex p-3 gap-3 cursor-pointer item-header" data-target="detail-2">
+          <div class="w-20 h-20 flex-shrink-0 border border-black overflow-hidden bg-white">
+            <img src="https://images.unsplash.com/photo-1542272604-787c3835535d?w=200&h=200&fit=crop" alt="深蓝色直筒牛仔裤" data-category="服饰时尚" class="w-full h-full object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+            <div>
+              <span class="text-on-surface subtitle-uppercase" style="font-size:0.5625rem;">BOTTOM</span>
+              <p class="text-sm font-bold text-on-surface mt-0.5 leading-tight">深蓝色直筒牛仔裤</p>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <span class="pill-tag">深蓝</span>
+              <span class="pill-tag">四季</span>
+              <span class="pill-tag">休闲</span>
+            </div>
+            <p class="sku-text mt-1">SKU: BTM-NVY-4S-002</p>
+          </div>
+          <div class="flex items-center">
+            <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant transition-transform item-chevron"></i>
+          </div>
+        </div>
+        <div id="detail-2" class="item-detail border-t border-black/10">
+          <div class="p-3 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">品类</span>
+              <input type="text" value="BOTTOM" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">名称</span>
+              <input type="text" value="深蓝色直筒牛仔裤" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">颜色</span>
+              <input type="text" value="深蓝" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">季节</span>
+              <input type="text" value="四季" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">风格</span>
+              <input type="text" value="休闲" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 列表-识别单品3 -->
+      <div class="inv-card mb-3" data-item-id="item-3">
+        <div class="flex p-3 gap-3 cursor-pointer item-header" data-target="detail-3">
+          <div class="w-20 h-20 flex-shrink-0 border border-black overflow-hidden bg-white">
+            <img src="https://images.unsplash.com/photo-1549298916-b41d501d3772?w=200&h=200&fit=crop" alt="白色运动鞋" data-category="服饰时尚" class="w-full h-full object-cover" />
+          </div>
+          <div class="flex-1 min-w-0 flex flex-col justify-between py-0.5">
+            <div>
+              <span class="text-on-surface subtitle-uppercase" style="font-size:0.5625rem;">SHOES</span>
+              <p class="text-sm font-bold text-on-surface mt-0.5 leading-tight">白色运动鞋</p>
+            </div>
+            <div class="flex flex-wrap gap-1 mt-1.5">
+              <span class="pill-tag">白色</span>
+              <span class="pill-tag">春夏</span>
+              <span class="pill-tag">运动</span>
+            </div>
+            <p class="sku-text mt-1">SKU: SHO-WHT-SS-003</p>
+          </div>
+          <div class="flex items-center">
+            <i data-lucide="chevron-down" class="w-4 h-4 text-on-surface-variant transition-transform item-chevron"></i>
+          </div>
+        </div>
+        <div id="detail-3" class="item-detail border-t border-black/10">
+          <div class="p-3 space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">品类</span>
+              <input type="text" value="SHOES" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">名称</span>
+              <input type="text" value="白色运动鞋" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">颜色</span>
+              <input type="text" value="白色" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">季节</span>
+              <input type="text" value="春夏" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-medium w-12 text-on-surface-variant">风格</span>
+              <input type="text" value="运动" class="flex-1 bg-surface-container border-none rounded px-3 py-1.5 text-xs text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/30" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+  <!-- @main-content:end -->
+
+  <!-- 底部操作栏 - 固定底部 -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-black flex items-center gap-3 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <button id="btn-gen-bg" class="flex-1 h-11 border border-black bg-white text-black text-sm font-semibold tracking-wide rounded-sm flex items-center justify-center gap-2 active:bg-surface-container transition-colors">
+      <i data-lucide="image-minus" class="w-4 h-4"></i>
+      生成白底图
+    </button>
+    <button id="btn-save" class="flex-1 h-11 bg-black text-white text-sm font-semibold tracking-wide rounded-sm flex items-center justify-center gap-2 active:bg-on-surface/80 transition-colors">
+      <i data-lucide="check" class="w-4 h-4"></i>
+      保存到衣橱
+    </button>
+  </div>
+
+  <!-- 保存成功提示 Toast -->
+  <div id="toast-save" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-black text-white text-sm font-medium px-6 py-2.5 rounded-sm hidden">
+    已保存到衣橱
+  </div>
+
+  <!-- 白底图生成提示 Toast -->
+  <div id="toast-gen" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-black text-white text-sm font-medium px-6 py-2.5 rounded-sm hidden">
+    白底图生成中...
+  </div>
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+
+      // 返回按钮
+      $('#btn-back').on('click', function () {
+        navBack();
+      });
+
+      // 拍照按钮 - 调用第三方相机接口
+      $('#btn-camera').on('click', function () {
+        console.log('需要调用第三方接口实现相机拍照功能');
+        // 模拟拍照后效果：显示预览图 + AI识别
+        simulateCapture();
+      });
+
+      // 相册按钮 - 调用第三方相册接口
+      $('#btn-album').on('click', function () {
+        console.log('需要调用第三方接口实现相册选图功能');
+        // 模拟选图后效果：显示预览图 + AI识别
+        simulateCapture();
+      });
+
+      // 重拍按钮
+      $('#btn-retake').on('click', function () {
+        // 重置取景框状态
+        $('#camera-preview').addClass('hidden');
+        $('#camera-placeholder').removeClass('hidden');
+        $('#btn-retake').addClass('hidden');
+        $('#ai-loading').addClass('hidden');
+      });
+
+      // 模拟拍照+AI识别流程
+      function simulateCapture() {
+        // 1. 显示预览图
+        $('#camera-preview')
+          .attr('src', 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=600&h=800&fit=crop')
+          .removeClass('hidden');
+        $('#camera-placeholder').addClass('hidden');
+        $('#btn-retake').removeClass('hidden');
+
+        // 2. 显示AI识别中
+        $('#ai-loading').removeClass('hidden');
+
+        // 3. 模拟识别完成（1.5秒后）
+        setTimeout(function () {
+          $('#ai-loading').addClass('hidden');
+          // 滚动到识别结果区域
+          $('html, body').animate({
+            scrollTop: $('#ai-results').offset().top - 60
+          }, 400);
+        }, 1500);
+      }
+
+      // 卡片展开/收起
+      $('.item-header').on('click', function () {
+        var targetId = $(this).data('target');
+        var $detail = $('#' + targetId);
+        var $chevron = $(this).find('.item-chevron');
+
+        if ($detail.hasClass('expanded')) {
+          $detail.removeClass('expanded');
+          $chevron.css('transform', 'rotate(0deg)');
+        } else {
+          $detail.addClass('expanded');
+          $chevron.css('transform', 'rotate(180deg)');
+        }
+      });
+
+      // 生成白底图按钮
+      $('#btn-gen-bg').on('click', function () {
+        // 显示提示
+        $('#toast-gen').removeClass('hidden');
+        // 模拟生成完成
+        setTimeout(function () {
+          $('#toast-gen').text('白底图已生成').removeClass('hidden');
+          setTimeout(function () {
+            $('#toast-gen').addClass('hidden');
+            // 恢复原始文案
+            $('#toast-gen').text('白底图生成中...');
+          }, 1500);
+        }, 2000);
+      });
+
+      // 保存到衣橱按钮
+      $('#btn-save').on('click', function () {
+        $('#toast-save').removeClass('hidden');
+        setTimeout(function () {
+          $('#toast-save').addClass('hidden');
+          // 保存后跳转回衣橱首页
+          navPush('home.html');
+        }, 1200);
+      });
+
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

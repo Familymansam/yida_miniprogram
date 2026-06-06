@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 — 极简清单风：纯黑主色 === */
+      --color-primary:              #000000;
+      --color-primary-container:    #F5F5F5;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 — 高调纯白基底，微灰色阶 === */
+      --color-background:                 #FFFFFF;
+      --color-surface-container-lowest:   #FAFAFA;
+      --color-surface:                    #F7F7F7;
+      --color-surface-container:          #F0F0F0;
+      --color-surface-container-high:     #E8E8E8;
+      --color-surface-container-highest:  #E0E0E0;
+      /* === 文字 === */
+      --color-on-surface:           #000000;
+      --color-on-surface-variant:   #737373;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 — 极简细线风格 === */
+      --color-outline:          #000000;
+      --color-outline-variant:  #D4D4D4;
+      /* === 圆角 — 极简克制，接近直角 === */
+      --radius-sm:   0.125rem;
+      --radius-md:   0.25rem;
+      --radius-lg:   0.375rem;
+      --radius-xl:   0.5rem;
+      --radius-2xl:  0.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 — 扁平化，无阴影 === */
+      --shadow-card:   none;
+      --shadow-float:  none;
+      --shadow-dialog: 0 1px 0 rgba(0,0,0,0.08);
+      /* === 字体 === */
+      --font-sans: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+    /* 极简清单风 - 细线边框卡片 */
+    .inv-card {
+      border: 1px solid #000;
+      background: #fff;
+    }
+    /* 游戏化数量标识 */
+    .inv-qty {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      font-size: 0.625rem;
+      font-weight: 700;
+      border: 1px solid #000;
+      padding: 0 0.25rem;
+    }
+    /* SKU 编码风格微文本 */
+    .sku-text {
+      font-family: "Space Grotesk", monospace;
+      font-size: 0.5625rem;
+      letter-spacing: 0.05em;
+      color: #999;
+    }
+    /* 极粗标题 */
+    .title-heavy {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    /* 英文全大写副标题 */
+    .subtitle-uppercase {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #999;
+    }
+    /* 日历格子基础样式 */
+    .cal-cell {
+      border: 1px solid #000;
+      background: #fff;
+      aspect-ratio: 1;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+    }
+    .cal-cell.is-empty {
+      border-color: #D4D4D4;
+      cursor: default;
+    }
+    .cal-cell.is-today .cal-day-num {
+      background: #000;
+      color: #fff;
+      border-radius: 9999px;
+      width: 1.375rem;
+      height: 1.375rem;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-cell.is-selected {
+      background: #F5F5F5;
+    }
+    .cal-cell .cal-thumb {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      top: 1.25rem;
+      object-fit: cover;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- @nav:start 导航组件 -->
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-12 flex items-center justify-between px-4 border-b border-black">
+    <h1 class="title-heavy text-base tracking-tight">YIDA</h1>
+    <div class="flex items-center gap-3">
+      <button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+        <i data-lucide="search" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-camera" class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+        <i data-lucide="scan-line" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 底部 TabBar（一级页专用） -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-background border-t border-black
+              flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="home.html" id="nav-home" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="shirt" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">衣橱</span>
+    </a>
+    <a href="recommend.html" id="nav-recommend" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="sparkles" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">推荐</span>
+    </a>
+    <a href="calendar.html" id="nav-calendar" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary"
+       aria-current="page">
+      <i data-lucide="calendar" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">日历</span>
+    </a>
+    <a href="profile.html" id="nav-profile" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="user" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">我的</span>
+    </a>
+  </nav>
+  <!-- @nav:end 导航组件 -->
+
+  <main class="flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+
+    <!-- 月份切换区 -->
+    <div id="month-header" class="flex items-center justify-between px-4 py-5">
+      <button id="btn-prev-month" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container transition-colors" aria-label="上一月">
+        <i data-lucide="chevron-left" class="w-5 h-5"></i>
+      </button>
+      <h2 id="month-title" class="title-heavy text-2xl">JUNE 2026</h2>
+      <button id="btn-next-month" class="w-10 h-10 flex items-center justify-center text-on-surface hover:bg-surface-container transition-colors" aria-label="下一月">
+        <i data-lucide="chevron-right" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- 日历网格 -->
+    <div id="calendar-grid" class="px-4">
+      <!-- 表头：周一到周日 -->
+      <div class="grid grid-cols-7 mb-1">
+        <div class="subtitle-uppercase text-center py-1.5">MON</div>
+        <div class="subtitle-uppercase text-center py-1.5">TUE</div>
+        <div class="subtitle-uppercase text-center py-1.5">WED</div>
+        <div class="subtitle-uppercase text-center py-1.5">THU</div>
+        <div class="subtitle-uppercase text-center py-1.5">FRI</div>
+        <div class="subtitle-uppercase text-center py-1.5">SAT</div>
+        <div class="subtitle-uppercase text-center py-1.5">SUN</div>
+      </div>
+      <!-- 日历日期网格 - 2026年6月 -->
+      <div id="calendar-body" class="grid grid-cols-7">
+        <!-- 第1行：6月1日(周一)到6月7日(周日) -->
+        <!-- 日历-6月1日-有穿搭 -->
+        <div class="cal-cell" data-day="1" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">1</span>
+          <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120&h=120&fit=crop" alt="休闲通勤穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月2日-有穿搭 -->
+        <div class="cal-cell" data-day="2" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">2</span>
+          <img src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?w=120&h=120&fit=crop" alt="约会连衣裙穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月3日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="3">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">3</span>
+        </div>
+        <!-- 日历-6月4日-有穿搭 -->
+        <div class="cal-cell" data-day="4" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">4</span>
+          <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?w=120&h=120&fit=crop" alt="运动休闲穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月5日-有穿搭 -->
+        <div class="cal-cell" data-day="5" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">5</span>
+          <img src="https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=120&h=120&fit=crop" alt="商务正装穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月6日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="6">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">6</span>
+        </div>
+        <!-- 日历-6月7日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="7">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">7</span>
+        </div>
+
+        <!-- 第2行：6月8日到6月14日 -->
+        <!-- 日历-6月8日-有穿搭 -->
+        <div class="cal-cell" data-day="8" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">8</span>
+          <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=120&h=120&fit=crop" alt="文艺复古穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月9日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="9">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">9</span>
+        </div>
+        <!-- 日历-6月10日-有穿搭 -->
+        <div class="cal-cell" data-day="10" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">10</span>
+          <img src="https://images.unsplash.com/photo-1543087903-1ac2ec7aa8c5?w=120&h=120&fit=crop" alt="周末出游穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月11日-有穿搭 -->
+        <div class="cal-cell" data-day="11" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">11</span>
+          <img src="https://images.unsplash.com/photo-1485968579580-b6d095142e6e?w=120&h=120&fit=crop" alt="极简风穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月12日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="12">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">12</span>
+        </div>
+        <!-- 日历-6月13日-有穿搭 -->
+        <div class="cal-cell" data-day="13" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">13</span>
+          <img src="https://images.unsplash.com/photo-1581044777550-4cfa60707998?w=120&h=120&fit=crop" alt="派对穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月14日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="14">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">14</span>
+        </div>
+
+        <!-- 第3行：6月15日到6月21日 -->
+        <!-- 日历-6月15日-有穿搭 -->
+        <div class="cal-cell" data-day="15" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">15</span>
+          <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?w=120&h=120&fit=crop" alt="运动风穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月16日-有穿搭 -->
+        <div class="cal-cell" data-day="16" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">16</span>
+          <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120&h=120&fit=crop" alt="休闲通勤穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月17日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="17">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">17</span>
+        </div>
+        <!-- 日历-6月18日-有穿搭 -->
+        <div class="cal-cell" data-day="18" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">18</span>
+          <img src="https://images.unsplash.com/photo-1496747611176-843222e1e57c?w=120&h=120&fit=crop" alt="约会风穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月19日-有穿搭 -->
+        <div class="cal-cell" data-day="19" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">19</span>
+          <img src="https://images.unsplash.com/photo-1558618666-fcd25c85f82e?w=120&h=120&fit=crop" alt="商务正装穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月20日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="20">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">20</span>
+        </div>
+        <!-- 日历-6月21日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="21">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">21</span>
+        </div>
+
+        <!-- 第4行：6月22日到6月28日 -->
+        <!-- 日历-6月22日-有穿搭 -->
+        <div class="cal-cell" data-day="22" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">22</span>
+          <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=120&h=120&fit=crop" alt="度假风穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月23日-有穿搭 -->
+        <div class="cal-cell" data-day="23" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">23</span>
+          <img src="https://images.unsplash.com/photo-1543087903-1ac2ec7aa8c5?w=120&h=120&fit=crop" alt="周末休闲穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月24日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="24">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">24</span>
+        </div>
+        <!-- 日历-6月25日-有穿搭-今日 -->
+        <div class="cal-cell is-today is-selected" data-day="25" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">25</span>
+          <img src="https://images.unsplash.com/photo-1485968579580-b6d095142e6e?w=120&h=120&fit=crop" alt="今日极简穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月26日-有穿搭 -->
+        <div class="cal-cell" data-day="26" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">26</span>
+          <img src="https://images.unsplash.com/photo-1581044777550-4cfa60707998?w=120&h=120&fit=crop" alt="晚间穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月27日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="27">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">27</span>
+        </div>
+        <!-- 日历-6月28日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="28">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">28</span>
+        </div>
+
+        <!-- 第5行：6月29日到6月30日 -->
+        <!-- 日历-6月29日-有穿搭 -->
+        <div class="cal-cell" data-day="29" data-has-outfit="true">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light z-10">29</span>
+          <img src="https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=120&h=120&fit=crop" alt="休闲穿搭" data-category="服饰时尚" class="cal-thumb">
+        </div>
+        <!-- 日历-6月30日-无穿搭 -->
+        <div class="cal-cell is-empty" data-day="30">
+          <span class="cal-day-num absolute top-0.5 left-0.5 text-[10px] font-light">30</span>
+        </div>
+        <!-- 补位空格 -->
+        <div class="aspect-square"></div>
+        <div class="aspect-square"></div>
+        <div class="aspect-square"></div>
+        <div class="aspect-square"></div>
+        <div class="aspect-square"></div>
+      </div>
+    </div>
+
+    <!-- 分隔线 -->
+    <div class="border-t border-black mx-4 mt-5"></div>
+
+    <!-- 选中日期详情区 -->
+    <div id="day-detail" class="px-4 pt-4 pb-6">
+      <!-- 日期标签 -->
+      <div class="flex items-center gap-2 mb-3">
+        <span class="subtitle-uppercase">SELECTED</span>
+        <span class="text-xs font-light text-on-surface">—</span>
+        <span id="detail-date-label" class="text-xs font-medium text-on-surface">JUNE 25, 2026</span>
+      </div>
+
+      <!-- 详情卡片：左信息 + 右图 -->
+      <div class="inv-card flex" style="min-height: 200px;">
+        <!-- 左侧40%：信息清单 -->
+        <div class="w-2/5 border-r border-black p-3 flex flex-col justify-between">
+          <!-- 日期 -->
+          <div>
+            <div class="sku-text mb-1">DATE</div>
+            <div id="detail-date" class="text-sm font-medium text-on-s-surface">06/25</div>
+          </div>
+          <!-- 场景 -->
+          <div class="mt-3">
+            <div class="sku-text mb-1">SCENE</div>
+            <div id="detail-scene" class="flex items-center gap-1">
+              <span class="inv-qty text-[9px]">通勤</span>
+            </div>
+          </div>
+          <!-- 单品列表 -->
+          <div class="mt-3">
+            <div class="sku-text mb-1.5">ITEMS</div>
+            <!-- 单品-白衬衫 -->
+            <div class="flex items-center justify-between py-0.5">
+              <span class="text-[11px] font-light text-on-surface truncate">白衬衫</span>
+              <span class="inv-qty text-[9px]">1x</span>
+            </div>
+            <!-- 单品-黑西裤 -->
+            <div class="flex items-center justify-between py-0.5">
+              <span class="text-[11px] font-light text-on-surface truncate">黑西裤</span>
+              <span class="inv-qty text-[9px]">1x</span>
+            </div>
+            <!-- 单品-乐福鞋 -->
+            <div class="flex items-center justify-between py-0.5">
+              <span class="text-[11px] font-light text-on-surface truncate">乐福鞋</span>
+              <span class="inv-qty text-[9px]">1x</span>
+            </div>
+            <!-- 单品-托特包 -->
+            <div class="flex items-center justify-between py-0.5">
+              <span class="text-[11px] font-light text-on-surface truncate">托特包</span>
+              <span class="inv-qty text-[9px]">1x</span>
+            </div>
+          </div>
+          <!-- 查看穿搭详情链接 -->
+          <button id="btn-view-outfit" class="mt-2 text-[10px] font-medium text-on-surface underline underline-offset-2 text-left">
+            VIEW OUTFIT →
+          </button>
+        </div>
+        <!-- 右侧60%：穿搭效果图 -->
+        <div class="w-3/5 flex items-center justify-center p-2">
+          <img id="detail-outfit-img" src="https://images.unsplash.com/photo-1485968579580-b6d095142e6e?w=400&h=500&fit=crop" alt="今日通勤穿搭效果图" data-category="服饰时尚" class="w-full h-full object-cover">
+        </div>
+      </div>
+    </div>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+  </script>
+
+  <script>
+    $(function () {
+      // === TabBar 导航 ===
+      $('#nav-home').on('click', function (e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-recommend').on('click', function (e) {
+        e.preventDefault();
+        navReset('recommend.html');
+      });
+      $('#nav-profile').on('click', function (e) {
+        e.preventDefault();
+        navReset('profile.html');
+      });
+
+      // === 相机按钮 ===
+      $('#btn-camera').on('click', function () {
+        console.log('需要调用第三方接口实现相机拍照功能');
+        navPush('camera.html');
+      });
+
+      // === 月份切换 ===
+      // 月份切换 - 点击左箭头切换到上一个月：
+      // 1. 更新月份标题文本（如 "MAY 2026"）
+      // 2. 重新渲染日历网格内容（日期、缩略图等全部更新）
+      // 3. 保持选中日期高亮
+      // 当前仅演示标题切换，日历内容保持不变
+      $('#btn-prev-month').on('click', function () {
+        console.log('[原型演示] 切换到上一个月');
+        // 后续应实现：更新 #month-title 文本，重新渲染 #calendar-body 内容
+      });
+      // 月份切换 - 点击右箭头切换到下一个月：
+      // 1. 更新月份标题文本（如 "JULY 2026"）
+      // 2. 重新渲染日历网格内容
+      // 3. 保持选中日期高亮
+      $('#btn-next-month').on('click', function () {
+        console.log('[原型演示] 切换到下一个月');
+        // 后续应实现：更新 #month-title 文本，重新渲染 #calendar-body 内容
+      });
+
+      // === 日历格子点击选中 ===
+      $('#calendar-body').on('click', '.cal-cell', function () {
+        var $cell = $(this);
+        var day = $cell.data('day');
+        if (!day) return;
+
+        // 移除所有选中态
+        $('.cal-cell').removeClass('is-selected');
+        // 添加当前选中态
+        $cell.addClass('is-selected');
+
+        // 更新详情区日期标签
+        var monthNames = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE',
+          'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+        var dayStr = day < 10 ? '0' + day : '' + day;
+        $('#detail-date-label').text('JUNE ' + day + ', 2026');
+        $('#detail-date').text('06/' + dayStr);
+      });
+
+      // === 查看穿搭详情 ===
+      $('#btn-view-outfit').on('click', function () {
+        // 获取当前选中的日期，跳转到穿搭详情页
+        var $selected = $('.cal-cell.is-selected');
+        var day = $selected.data('day') || 25;
+        navPush('outfit-detail.html?date=2026-06-' + (day < 10 ? '0' + day : day));
+      });
+
+      // === 有穿搭记录的日期格子点击跳转 ===
+      // 点击有缩略图的日期格子也可以跳转详情
+      // 这里只做选中高亮，查看详情通过底部"VIEW OUTFIT"按钮
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

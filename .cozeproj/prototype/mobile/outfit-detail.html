@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 — 极简清单风：纯黑主色 === */
+      --color-primary:              #000000;
+      --color-primary-container:    #F5F5F5;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 — 高调纯白基底，微灰色阶 === */
+      --color-background:                 #FFFFFF;
+      --color-surface-container-lowest:   #FAFAFA;
+      --color-surface:                    #F7F7F7;
+      --color-surface-container:          #F0F0F0;
+      --color-surface-container-high:     #E8E8E8;
+      --color-surface-container-highest:  #E0E0E0;
+      /* === 文字 === */
+      --color-on-surface:           #000000;
+      --color-on-surface-variant:   #737373;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 — 极简细线风格 === */
+      --color-outline:          #000000;
+      --color-outline-variant:  #D4D4D4;
+      /* === 圆角 — 极简克制，接近直角 === */
+      --radius-sm:   0.125rem;
+      --radius-md:   0.25rem;
+      --radius-lg:   0.375rem;
+      --radius-xl:   0.5rem;
+      --radius-2xl:  0.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 — 扁平化，无阴影 === */
+      --shadow-card:   none;
+      --shadow-float:  none;
+      --shadow-dialog: 0 1px 0 rgba(0,0,0,0.08);
+      /* === 字体 === */
+      --font-sans: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+    /* 极简清单风 - 细线边框卡片 */
+    .inv-card {
+      border: 1px solid #000;
+      background: #fff;
+    }
+    /* 游戏化数量标识 */
+    .inv-qty {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      font-size: 0.625rem;
+      font-weight: 700;
+      border: 1px solid #000;
+      padding: 0 0.25rem;
+    }
+    /* SKU 编码风格微文本 */
+    .sku-text {
+      font-family: "Space Grotesk", monospace;
+      font-size: 0.5625rem;
+      letter-spacing: 0.05em;
+      color: #999;
+    }
+    /* 极粗标题 */
+    .title-heavy {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    /* 英文全大写副标题 */
+    .subtitle-uppercase {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #999;
+    }
+    /* 药丸标签 - 黑底白字 */
+    .pill-tag {
+      display: inline-flex;
+      align-items: center;
+      background: #000;
+      color: #fff;
+      font-size: 0.5625rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.6rem;
+      border-radius: 9999px;
+    }
+    /* 单品行 - 编号细体衬线 */
+    .item-num {
+      font-family: "Space Grotesk", serif;
+      font-weight: 300;
+      font-size: 0.6875rem;
+      color: #999;
+      min-width: 1rem;
+    }
+    .item-category {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.5625rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #000;
+    }
+    .item-name {
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: #000;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    /* 虚拟人物容器 */
+    .figure-container {
+      border: 1px solid #000;
+      background: #FAFAFA;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans flex flex-col h-dvh">
+
+  <!-- 顶部返回栏 -->
+  <header id="top-bar" class="bg-background sticky top-0 z-40 h-12 flex items-center px-4 border-b border-black shrink-0">
+    <button id="btn-back" class="w-9 h-9 flex items-center justify-center text-on-surface hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      <i data-lucide="arrow-left" class="w-5 h-5"></i>
+    </button>
+    <h1 class="title-heavy text-sm tracking-widest uppercase ml-2">OUTFIT DETAIL</h1>
+  </header>
+
+  <!-- @main-content:start -->
+  <main class="flex-1 overflow-y-auto">
+
+    <!-- 左右分栏主体 -->
+    <div class="flex h-full" style="min-height: calc(100dvh - 12rem);">
+
+      <!-- 左40%：穿搭信息清单 -->
+      <div class="w-[40%] border-r border-black flex flex-col">
+
+        <!-- INVENTORY LIST 标题 -->
+        <div class="px-3 pt-4 pb-2">
+          <p class="subtitle-uppercase">Inventory List</p>
+        </div>
+
+        <!-- 场景标签 -->
+        <div class="px-3 pb-3">
+          <span class="pill-tag" id="scene-tag">Date Night</span>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-3"></div>
+
+        <!-- 单品列表 -->
+        <div class="flex-1" id="item-list">
+
+          <!-- 列表-单品1：上衣 -->
+          <div class="flex items-center gap-1.5 px-3 py-2.5 border-b border-black/10" data-item-id="1">
+            <span class="item-num">01</span>
+            <span class="item-category">TOP</span>
+            <span class="item-name">丝绒吊带背心</span>
+            <span class="inv-qty">1x</span>
+          </div>
+
+          <!-- 列表-单品2：下装 -->
+          <div class="flex items-center gap-1.5 px-3 py-2.5 border-b border-black/10" data-item-id="2">
+            <span class="item-num">02</span>
+            <span class="item-category">BTM</span>
+            <span class="item-name">高腰缎面半裙</span>
+            <span class="inv-qty">1x</span>
+          </div>
+
+          <!-- 列表-单品3：外套 -->
+          <div class="flex items-center gap-1.5 px-3 py-2.5 border-b border-black/10" data-item-id="3">
+            <span class="item-num">03</span>
+            <span class="item-category">OUT</span>
+            <span class="item-name">修身西装外套</span>
+            <span class="inv-qty">1x</span>
+          </div>
+
+          <!-- 列表-单品4：鞋子 -->
+          <div class="flex items-center gap-1.5 px-3 py-2.5 border-b border-black/10" data-item-id="4">
+            <span class="item-num">04</span>
+            <span class="item-category">SHO</span>
+            <span class="item-name">尖头细跟高跟鞋</span>
+            <span class="inv-qty">1x</span>
+          </div>
+
+          <!-- 列表-单品5：配饰 -->
+          <div class="flex items-center gap-1.5 px-3 py-2.5 border-b border-black/10" data-item-id="5">
+            <span class="item-num">05</span>
+            <span class="item-category">ACC</span>
+            <span class="item-name">珍珠耳坠</span>
+            <span class="inv-qty">1x</span>
+          </div>
+
+          <!-- 列表-单品6：包 -->
+          <div class="flex items-center gap-1.5 px-3 py-2.5" data-item-id="6">
+            <span class="item-num">06</span>
+            <span class="item-category">BAG</span>
+            <span class="item-name">链条迷你手袋</span>
+            <span class="inv-qty">1x</span>
+          </div>
+
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-3"></div>
+
+        <!-- 风格标签 -->
+        <div class="px-3 py-3 flex flex-wrap gap-1.5">
+          <span class="pill-tag" id="style-tag-1">Elegant</span>
+          <span class="pill-tag" id="style-tag-2">Minimal</span>
+        </div>
+
+        <!-- SKU编码 + Info图标 -->
+        <div class="px-3 pb-4 flex items-center justify-between">
+          <span class="sku-text" id="sku-code">SKU: ODN-2024-0618-0042</span>
+          <button id="btn-info" class="w-6 h-6 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors" aria-label="查看详情">
+            <i data-lucide="info" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+      </div>
+
+      <!-- 右60%：虚拟人物穿着效果图 -->
+      <div class="w-[60%] p-3 flex items-center justify-center">
+        <div class="figure-container w-full h-full rounded-sm overflow-hidden" id="figure-container">
+          <img src="https://images.unsplash.com/photo-1509631179647-0177331693ae?w=600&h=900&fit=crop&crop=center"
+               alt="女性穿着优雅约会穿搭"
+               data-category="服饰时尚"
+               class="w-full h-full object-cover" />
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+  <!-- @main-content:end -->
+
+  <!-- 底部操作栏 -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 bg-background border-t border-black shrink-0
+              flex items-center gap-3 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <button id="btn-dislike"
+            class="flex-1 h-11 bg-background text-on-surface border border-black text-xs font-bold tracking-widest uppercase
+                   hover:bg-surface-container active:bg-surface-container-high transition-colors">
+      不喜欢
+    </button>
+    <button id="btn-like"
+            class="flex-1 h-11 bg-primary text-on-primary text-xs font-bold tracking-widest uppercase
+                   hover:opacity-90 active:opacity-80 transition-opacity">
+      喜欢并保存
+    </button>
+  </div>
+
+  <!-- Info 弹窗 -->
+  <div id="info-modal" class="fixed inset-0 bg-black/50 z-50 hidden flex items-end">
+    <div class="bg-background rounded-t-lg w-full p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="title-heavy text-sm tracking-widest uppercase">Outfit Info</h2>
+        <button id="btn-close-modal" class="w-8 h-8 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div class="space-y-3 text-sm">
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">场景</span>
+          <span class="font-medium text-on-surface">DATE NIGHT</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">风格</span>
+          <span class="font-medium text-on-surface">ELEGANT / MINIMAL</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">单品数量</span>
+          <span class="font-medium text-on-surface">6</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">SKU</span>
+          <span class="font-medium text-on-surface sku-text" style="font-size:0.75rem;">ODN-2024-0618-0042</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">创建日期</span>
+          <span class="font-medium text-on-surface">2024.06.18</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-on-surface-variant">穿搭评分</span>
+          <span class="font-medium text-on-surface">92 / 100</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示 -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-black text-white text-xs font-bold tracking-wider uppercase px-5 py-2.5 rounded-full opacity-0 pointer-events-none transition-opacity duration-300">
+  </div>
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+
+    // Toast 显示函数
+    function showToast(msg, duration) {
+      duration = duration || 1500;
+      var $toast = $('#toast');
+      $toast.text(msg).css('opacity', '1');
+      setTimeout(function() {
+        $toast.css('opacity', '0');
+      }, duration);
+    }
+
+    $(function() {
+
+      // 返回按钮
+      $('#btn-back').on('click', function() {
+        navBack();
+      });
+
+      // 不喜欢按钮 - 返回推荐页并刷新
+      $('#btn-dislike').on('click', function() {
+        console.log('[原型演示] 不喜欢当前穿搭，返回推荐页');
+        showToast('已跳过');
+        setTimeout(function() {
+          navReplace('recommend.html');
+        }, 800);
+      });
+
+      // 喜欢并保存按钮
+      $('#btn-like').on('click', function() {
+        console.log('[原型演示] 喜欢并保存当前穿搭');
+        showToast('已保存到衣橱');
+      });
+
+      // Info 按钮 - 打开弹窗
+      $('#btn-info').on('click', function() {
+        $('#info-modal').removeClass('hidden');
+      });
+
+      // 关闭弹窗
+      $('#btn-close-modal').on('click', function() {
+        $('#info-modal').addClass('hidden');
+      });
+
+      // 点击弹窗遮罩关闭
+      $('#info-modal').on('click', function(e) {
+        if ($(e.target).is('#info-modal')) {
+          $('#info-modal').addClass('hidden');
+        }
+      });
+
+      // 单品行点击 - 后续可跳转单品详情
+      // 点击单品行后应实现：
+      // 1. 获取该单品的 data-item-id
+      // 2. 跳转到单品详情页，如 camera.html?item_id=xxx
+      $('#item-list').on('click', '[data-item-id]', function() {
+        var itemId = $(this).data('item-id');
+        console.log('[原型演示] 点击单品，ID: ' + itemId);
+      });
+
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

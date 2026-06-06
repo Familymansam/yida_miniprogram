@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 — 极简清单风：纯黑主色 === */
+      --color-primary:              #000000;
+      --color-primary-container:    #F5F5F5;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 — 高调纯白基底，微灰色阶 === */
+      --color-background:                 #FFFFFF;
+      --color-surface-container-lowest:   #FAFAFA;
+      --color-surface:                    #F7F7F7;
+      --color-surface-container:          #F0F0F0;
+      --color-surface-container-high:     #E8E8E8;
+      --color-surface-container-highest:  #E0E0E0;
+      /* === 文字 === */
+      --color-on-surface:           #000000;
+      --color-on-surface-variant:   #737373;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 — 极简细线风格 === */
+      --color-outline:          #000000;
+      --color-outline-variant:  #D4D4D4;
+      /* === 圆角 — 极简克制，接近直角 === */
+      --radius-sm:   0.125rem;
+      --radius-md:   0.25rem;
+      --radius-lg:   0.375rem;
+      --radius-xl:   0.5rem;
+      --radius-2xl:  0.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 — 扁平化，无阴影 === */
+      --shadow-card:   none;
+      --shadow-float:  none;
+      --shadow-dialog: 0 1px 0 rgba(0,0,0,0.08);
+      /* === 字体 === */
+      --font-sans: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+    /* 极简清单风 - 细线边框卡片 */
+    .inv-card {
+      border: 1px solid #000;
+      background: #fff;
+    }
+    /* 游戏化数量标识 */
+    .inv-qty {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      font-size: 0.625rem;
+      font-weight: 700;
+      border: 1px solid #000;
+      padding: 0 0.25rem;
+    }
+    /* SKU 编码风格微文本 */
+    .sku-text {
+      font-family: "Space Grotesk", monospace;
+      font-size: 0.5625rem;
+      letter-spacing: 0.05em;
+      color: #999;
+    }
+    /* 极粗标题 */
+    .title-heavy {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    /* 英文全大写副标题 */
+    .subtitle-uppercase {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #999;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-12 flex items-center justify-between px-4 border-b border-black">
+    <h1 class="title-heavy text-base tracking-tight">YIDA</h1>
+    <div class="flex items-center gap-3">
+      <button id="btn-search" class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+        <i data-lucide="search" class="w-4 h-4"></i>
+      </button>
+      <button id="btn-scan" class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+        <i data-lucide="scan-line" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 底部 TabBar（一级页专用） -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-background border-t border-black
+              flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a id="nav-home" href="home.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary"
+       aria-current="page">
+      <i data-lucide="shirt" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">衣橱</span>
+    </a>
+    <a id="nav-recommend" href="recommend.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="sparkles" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">推荐</span>
+    </a>
+    <a id="nav-calendar" href="calendar.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="calendar" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">日历</span>
+    </a>
+    <a id="nav-profile" href="profile.html" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="user" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">我的</span>
+    </a>
+  </nav>
+
+  <main class="flex-1 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
+
+    <!-- ==================== 今日穿搭推荐模块 ==================== -->
+    <section id="today-outfit-section" class="px-4 pt-4">
+      <!-- 模块标题 -->
+      <div class="flex items-baseline gap-2 mb-3">
+        <h2 class="title-heavy text-xl">今日穿搭</h2>
+        <span class="subtitle-uppercase">TODAY'S OUTFIT</span>
+      </div>
+
+      <!-- 推荐卡片 - 外层细线边框包裹 -->
+      <div id="outfit-card" class="inv-card rounded-sm overflow-hidden cursor-pointer">
+        <div class="flex">
+          <!-- 左侧40%：穿搭信息清单 -->
+          <div class="w-[40%] p-3 flex flex-col justify-between border-r border-black">
+            <!-- 场景标签 -->
+            <div>
+              <span class="subtitle-uppercase inline-block border border-black px-1.5 py-0.5 mb-3">DATE NIGHT</span>
+              <h3 class="title-heavy text-sm leading-tight mb-1">约会之夜</h3>
+              <p class="sku-text">OUTFIT-20240115-001</p>
+            </div>
+            <!-- 单品清单 -->
+            <div class="space-y-1.5 mt-3">
+              <!-- 单品1 -->
+              <div class="flex items-center gap-1.5">
+                <span class="inv-qty rounded-sm">1x</span>
+                <span class="text-[11px] font-medium truncate">丝绒西装外套</span>
+              </div>
+              <!-- 单品2 -->
+              <div class="flex items-center gap-1.5">
+                <span class="inv-qty rounded-sm">1x</span>
+                <span class="text-[11px] font-medium truncate">真丝衬衫</span>
+              </div>
+              <!-- 单品3 -->
+              <div class="flex items-center gap-1.5">
+                <span class="inv-qty rounded-sm">1x</span>
+                <span class="text-[11px] font-medium truncate">直筒西裤</span>
+              </div>
+              <!-- 单品4 -->
+              <div class="flex items-center gap-1.5">
+                <span class="inv-qty rounded-sm">1x</span>
+                <span class="text-[11px] font-medium truncate">乐福鞋</span>
+              </div>
+              <!-- 单品5 -->
+              <div class="flex items-center gap-1.5">
+                <span class="inv-qty rounded-sm">1x</span>
+                <span class="text-[11px] font-medium truncate">极简腕表</span>
+              </div>
+            </div>
+          </div>
+          <!-- 右侧60%：虚拟人物穿着效果图 -->
+          <div class="w-[60%] bg-surface-container-lowest flex items-center justify-center min-h-[220px]">
+            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=600&fit=crop" 
+                 alt="约会穿搭效果展示" data-category="服饰时尚"
+                 class="w-full h-full object-cover" />
+          </div>
+        </div>
+        <!-- 底部查看更多 -->
+        <div class="border-t border-black px-3 py-2 flex items-center justify-between">
+          <span class="sku-text">AI GENERATED · 5 ITEMS · MATCH 96%</span>
+          <a id="btn-more-outfits" href="recommend.html" class="text-[11px] font-bold tracking-wide flex items-center gap-1 hover:opacity-70 transition-opacity">
+            查看更多推荐
+            <i data-lucide="chevron-right" class="w-3 h-3"></i>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 衣橱分类Tab栏 ==================== -->
+    <section id="category-tabs-section" class="px-4 pt-5">
+      <div class="flex items-center gap-2 overflow-x-auto" id="category-tabs">
+        <!-- Tab-全部（选中态） -->
+        <button id="tab-all" class="category-tab flex-shrink-0 px-4 py-1.5 text-[11px] font-bold tracking-wider bg-black text-white border border-black rounded-sm" data-category="all">
+          全部
+        </button>
+        <!-- Tab-上装 -->
+        <button id="tab-top" class="category-tab flex-shrink-0 px-4 py-1.5 text-[11px] font-bold tracking-wider bg-white text-black border border-black rounded-sm" data-category="top">
+          上装
+        </button>
+        <!-- Tab-下装 -->
+        <button id="tab-bottom" class="category-tab flex-shrink-0 px-4 py-1.5 text-[11px] font-bold tracking-wider bg-white text-black border border-black rounded-sm" data-category="bottom">
+          下装
+        </button>
+        <!-- Tab-外套 -->
+        <button id="tab-outerwear" class="category-tab flex-shrink-0 px-4 py-1.5 text-[11px] font-bold tracking-wider bg-white text-black border border-black rounded-sm" data-category="outerwear">
+          外套
+        </button>
+        <!-- Tab-鞋履 -->
+        <button id="tab-shoes" class="category-tab flex-shrink-0 px-4 py-1.5 text-[11px] font-bold tracking-wider bg-white text-black border border-black rounded-sm" data-category="shoes">
+          鞋履
+        </button>
+        <!-- Tab-配饰 -->
+        <button id="tab-accessories" class="category-tab flex-shrink-0 px-4 py-1.5 text-[11px] font-bold tracking-wider bg-white text-black border border-black rounded-sm" data-category="accessories">
+          配饰
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 衣物网格列表 ==================== -->
+    <section id="wardrobe-grid-section" class="px-4 pt-4 pb-4">
+      <!-- 标题行 -->
+      <div class="flex items-baseline justify-between mb-3">
+        <div class="flex items-baseline gap-2">
+          <h2 class="title-heavy text-xl">我的衣橱</h2>
+          <span class="subtitle-uppercase">WARDROBE</span>
+        </div>
+        <span id="item-count" class="sku-text">12 ITEMS</span>
+      </div>
+
+      <!-- 2列网格 -->
+      <div id="wardrobe-grid" class="grid grid-cols-2 gap-3">
+
+        <!-- 列表-衣物1：白色T恤 -->
+        <div class="wardrobe-item" data-category="top" data-id="item-001">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=400&h=400&fit=crop" 
+                   alt="白色基础款T恤正面" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">白色基础款T恤</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">TOP-WT-001</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物2：黑色西装外套 -->
+        <div class="wardrobe-item" data-category="outerwear" data-id="item-002">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1594938298603-c8148c4dae35?w=400&h=400&fit=crop" 
+                   alt="黑色修身西装外套" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">黑色西装外套</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">OUT-BK-002</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物3：深蓝直筒牛仔裤 -->
+        <div class="wardrobe-item" data-category="bottom" data-id="item-003">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1542272604-787c3835535d?w=400&h=400&fit=crop" 
+                   alt="深蓝直筒牛仔裤" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">深蓝直筒牛仔裤</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">BTM-DN-003</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物4：米白乐福鞋 -->
+        <div class="wardrobe-item" data-category="shoes" data-id="item-004">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1582897085656-c636d006a246?w=400&h=400&fit=crop" 
+                   alt="米白皮质乐福鞋" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">米白乐福鞋</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">SHS-CR-004</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物5：驼色羊毛大衣 -->
+        <div class="wardrobe-item" data-category="outerwear" data-id="item-005">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1539533018447-63fcce2678e3?w=400&h=400&fit=crop" 
+                   alt="驼色长款羊毛大衣" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">驼色羊毛大衣</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">OUT-CM-005</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物6：灰色连帽卫衣 -->
+        <div class="wardrobe-item" data-category="top" data-id="item-006">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=400&h=400&fit=crop" 
+                   alt="灰色连帽卫衣" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">灰色连帽卫衣</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">TOP-GY-006</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物7：极简银色腕表 -->
+        <div class="wardrobe-item" data-category="accessories" data-id="item-007">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1524592094714-0f0654e20314?w=400&h=400&fit=crop" 
+                   alt="极简银色腕表" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">极简银色腕表</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">ACC-SL-007</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物8：黑色运动鞋 -->
+        <div class="wardrobe-item" data-category="shoes" data-id="item-008">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop" 
+                   alt="黑色运动跑鞋" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">黑色运动鞋</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">SHS-BK-008</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物9：卡其工装裤 -->
+        <div class="wardrobe-item" data-category="bottom" data-id="item-009">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?w=400&h=400&fit=crop" 
+                   alt="卡其色工装短裤" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">卡其工装裤</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">BTM-KH-009</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物10：条纹长袖衬衫 -->
+        <div class="wardrobe-item" data-category="top" data-id="item-010">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1596755094514-f87e34085b2c?w=400&h=400&fit=crop" 
+                   alt="蓝白条纹长袖衬衫" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">条纹长袖衬衫</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">TOP-ST-010</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物11：皮质腰带 -->
+        <div class="wardrobe-item" data-category="accessories" data-id="item-011">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&h=400&fit=crop" 
+                   alt="棕色皮质腰带" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">皮质腰带</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">ACC-BN-011</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 列表-衣物12：皮夹克 -->
+        <div class="wardrobe-item" data-category="outerwear" data-id="item-012">
+          <div class="inv-card rounded-sm overflow-hidden">
+            <div class="aspect-square bg-surface-container-lowest border-b border-black">
+              <img src="https://images.unsplash.com/photo-1551028719-00167b16eac5?w=400&h=400&fit=crop" 
+                   alt="黑色经典皮夹克" data-category="服饰时尚"
+                   class="w-full h-full object-cover" />
+            </div>
+            <div class="p-2">
+              <p class="text-[12px] font-bold truncate">皮夹克</p>
+              <div class="flex items-center justify-between mt-1">
+                <span class="sku-text">OUT-BK-012</span>
+                <span class="inv-qty rounded-sm">1x</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==================== 右下角浮动添加按钮 ==================== -->
+    <button id="btn-add-item" class="fixed z-50 w-12 h-12 rounded-full border border-black bg-background flex items-center justify-center hover:bg-black hover:text-white transition-colors"
+            style="bottom: calc(5rem + env(safe-area-inset-bottom)); right: 1rem;">
+      <i data-lucide="plus" class="w-5 h-5"></i>
+    </button>
+
+  </main>
+
+  <script>
+    // 导航辅助函数
+    function navPush(route) {
+      console.log('[原型演示] PUSH 到: ' + route);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log('[原型演示] REPLACE 为: ' + route);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log('[原型演示] RESET 到: ' + route);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log('[原型演示] BACK 返回上一页');
+      if (window.history.length > 1) window.history.back();
+    }
+  </script>
+
+  <script>
+    $(function () {
+
+      // === TabBar 导航：使用 navReset 切换一级页 ===
+      $('#nav-home').on('click', function (e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-recommend').on('click', function (e) {
+        e.preventDefault();
+        navReset('recommend.html');
+      });
+      $('#nav-calendar').on('click', function (e) {
+        e.preventDefault();
+        navReset('calendar.html');
+      });
+      $('#nav-profile').on('click', function (e) {
+        e.preventDefault();
+        navReset('profile.html');
+      });
+
+      // === 品类Tab筛选 ===
+      $('#category-tabs').on('click', '.category-tab', function () {
+        var category = $(this).data('category');
+
+        // 切换Tab激活态：选中为黑底白字，未选中为白底黑字细线边框
+        $('.category-tab').removeClass('bg-black text-white').addClass('bg-white text-black');
+        $(this).removeClass('bg-white text-black').addClass('bg-black text-white');
+
+        // 筛选衣物列表
+        if (category === 'all') {
+          $('.wardrobe-item').show();
+        } else {
+          $('.wardrobe-item').hide();
+          $('.wardrobe-item[data-category="' + category + '"]').show();
+        }
+
+        // 更新数量显示
+        var visibleCount = $('.wardrobe-item:visible').length;
+        $('#item-count').text(visibleCount + ' ITEMS');
+      });
+
+      // === 衣物卡片点击 → 跳转详情 ===
+      $('#wardrobe-grid').on('click', '.wardrobe-item', function () {
+        var itemId = $(this).data('id');
+        navPush('outfit-detail.html?id=' + itemId);
+      });
+
+      // === 今日穿搭推荐卡片点击 → 跳转穿搭详情 ===
+      $('#outfit-card').on('click', function () {
+        navPush('outfit-detail.html?id=outfit-001');
+      });
+
+      // === 查看更多推荐 → 跳转推荐页 ===
+      $('#btn-more-outfits').on('click', function (e) {
+        e.stopPropagation();
+        navPush('recommend.html');
+      });
+
+      // === 添加衣物按钮 → 跳转拍照/录入页 ===
+      $('#btn-add-item').on('click', function () {
+        navPush('camera.html');
+      });
+
+      // === 搜索按钮 ===
+      // 搜索按钮 - 点击后应实现搜索功能：
+      // 1. 展开搜索输入框覆盖 Header 区域
+      // 2. 自动聚焦输入框，键盘弹出
+      // 3. 输入关键词后实时筛选衣物列表
+      // 4. 按 ESC 或清空输入时关闭搜索框恢复 Header
+      $('#btn-search').on('click', function () {
+        console.log('搜索功能待实现');
+      });
+
+      // === 扫描按钮 ===
+      // 扫描按钮 - 点击后应调用相机接口实现条码/标签扫描识别：
+      // 1. 调用系统相机进行条码扫描
+      // 2. 识别成功后自动填充衣物信息
+      // 3. 跳转到衣物编辑页确认信息
+      $('#btn-scan').on('click', function () {
+        console.log('需要调用第三方接口实现相机扫码功能');
+      });
+
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>

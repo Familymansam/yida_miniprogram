@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+
+  <link href="https://lf-code-agent.coze.cn/obj/x-ai-cn/fonts/google/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet"/>
+
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/jquery/jquery-3.7.1.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/lucide/lucide-1.11.0.min.js"></script>
+  <script src="https://lf-code-agent.coze.cn/obj/x-ai-cn/cdn/tailwindcss/tailwindcss-browser-4.2.4.min.js"></script>
+
+  <style type="text/tailwindcss">
+    @theme {
+      /* === 品牌色 — 极简清单风：纯黑主色 === */
+      --color-primary:              #000000;
+      --color-primary-container:    #F5F5F5;
+      --color-on-primary:           #ffffff;
+      /* === 背景 / 表面 — 高调纯白基底，微灰色阶 === */
+      --color-background:                 #FFFFFF;
+      --color-surface-container-lowest:   #FAFAFA;
+      --color-surface:                    #F7F7F7;
+      --color-surface-container:          #F0F0F0;
+      --color-surface-container-high:     #E8E8E8;
+      --color-surface-container-highest:  #E0E0E0;
+      /* === 文字 === */
+      --color-on-surface:           #000000;
+      --color-on-surface-variant:   #737373;
+      /* === 功能色 === */
+      --color-success:  #22c55e;
+      --color-error:    #ef4444;
+      --color-warning:  #f59e0b;
+      /* === 边框 — 极简细线风格 === */
+      --color-outline:          #000000;
+      --color-outline-variant:  #D4D4D4;
+      /* === 圆角 — 极简克制，接近直角 === */
+      --radius-sm:   0.125rem;
+      --radius-md:   0.25rem;
+      --radius-lg:   0.375rem;
+      --radius-xl:   0.5rem;
+      --radius-2xl:  0.75rem;
+      --radius-full: 9999px;
+      /* === 阴影 — 扁平化，无阴影 === */
+      --shadow-card:   none;
+      --shadow-float:  none;
+      --shadow-dialog: 0 1px 0 rgba(0,0,0,0.08);
+      /* === 字体 === */
+      --font-sans: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+  </style>
+
+  <style>
+    body {
+      min-height: max(812px, 100dvh);
+      font-family: "Space Grotesk", "Noto Sans SC", system-ui, sans-serif;
+    }
+    /* 极简清单风 - 细线边框卡片 */
+    .inv-card {
+      border: 1px solid #000;
+      background: #fff;
+    }
+    /* 游戏化数量标识 */
+    .inv-qty {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.25rem;
+      font-size: 0.625rem;
+      font-weight: 700;
+      border: 1px solid #000;
+      padding: 0 0.25rem;
+    }
+    /* SKU 编码风格微文本 */
+    .sku-text {
+      font-family: "Space Grotesk", monospace;
+      font-size: 0.5625rem;
+      letter-spacing: 0.05em;
+      color: #999;
+    }
+    /* 极粗标题 */
+    .title-heavy {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+    }
+    /* 英文全大写副标题 */
+    .subtitle-uppercase {
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: #999;
+    }
+  </style>
+
+  <!-- 图片兜底 -->
+  <script>
+    document.addEventListener('error', function (e) {
+      const img = e.target;
+      if (img.tagName !== 'IMG' || img.dataset.fallback) return;
+      img.dataset.fallback = '1';
+      const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const cat = img.getAttribute('data-category') || '其他';
+      const alt = img.getAttribute('alt') || '';
+      const label = esc(alt.length > 8 ? alt.slice(0, 8) + '…' : alt);
+      const icons = { '人物': '👤', '自然风景': '🏞', '动物': '🐾', '建筑城市': '🏙', '运动体育': '⚽', '交通工具': '🚗', '食物': '🍽', '服饰时尚': '👗', '商业科技': '💼', '游戏娱乐': '🎮', '艺术': '🎨', '其他': '🖼' };
+      const icon = icons[cat] || '🖼';
+      const w = img.width || 400, h = img.height || 300;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="45%" text-anchor="middle" font-size="${Math.min(w, h) * 0.18}" dominant-baseline="central">${icon}</text><text x="50%" y="68%" text-anchor="middle" font-size="${Math.min(w, h) * 0.07}" fill="%239ca3af" font-family="system-ui,sans-serif" dominant-baseline="central">${label}</text></svg>`;
+      img.src = 'data:image/svg+xml,' + svg;
+    }, true);
+  </script>
+</head>
+
+<body class="bg-background text-on-surface font-sans">
+
+  <!-- 顶部 Header -->
+  <header class="bg-background sticky top-0 z-40 h-12 flex items-center justify-between px-4 border-b border-black">
+    <h1 class="title-heavy text-base tracking-tight">YIDA</h1>
+    <div class="flex items-center gap-3">
+      <button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+        <i data-lucide="search" class="w-4 h-4"></i>
+      </button>
+      <button class="w-9 h-9 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors">
+        <i data-lucide="scan-line" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 底部 TabBar（一级页专用） -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 bg-background border-t border-black
+              flex justify-around items-center h-14 pb-[env(safe-area-inset-bottom)]">
+    <a href="home.html" id="nav-home" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="shirt" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">衣橱</span>
+    </a>
+    <a href="recommend.html" id="nav-recommend" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="sparkles" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">推荐</span>
+    </a>
+    <a href="calendar.html" id="nav-calendar" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-on-surface-variant
+                       hover:text-on-surface transition-colors">
+      <i data-lucide="calendar" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">日历</span>
+    </a>
+    <a href="profile.html" id="nav-profile" class="flex flex-col items-center gap-0.5 px-5 py-1.5 text-primary"
+       aria-current="page">
+      <i data-lucide="user" class="w-5 h-5"></i>
+      <span class="text-[9px] font-bold tracking-widest uppercase">我的</span>
+    </a>
+  </nav>
+
+  <main class="flex-1 overflow-y-auto pb-[calc(3.5rem+env(safe-area-inset-bottom))]">
+    <!-- @main-content:start -->
+
+    <!-- ===== 用户信息区 ===== -->
+    <section class="px-4 pt-6 pb-6">
+      <!-- 极粗标题 PROFILE -->
+      <h1 class="title-heavy text-[2.5rem] mb-5">PROFILE</h1>
+
+      <!-- 用户头像 + 昵称 -->
+      <div class="flex items-center gap-3 mb-5">
+        <div class="w-12 h-12 rounded-full border border-black flex items-center justify-center">
+          <span class="text-base font-bold">初</span>
+        </div>
+        <div>
+          <p class="text-sm font-semibold text-on-surface">小初</p>
+          <span class="sku-text">SKU-USR-0042 · LV.3</span>
+        </div>
+      </div>
+
+      <!-- 虚拟人物展示区 -->
+      <div class="inv-card relative overflow-hidden" style="height: 320px;">
+        <img src="https://images.unsplash.com/photo-1593032465175-481ac7f401a0" alt="极简风格虚拟人物全身展示" data-category="服饰时尚"
+             class="w-full h-full object-cover" />
+        <!-- 右下角 Info 图标 -->
+        <button id="btn-avatar-info" class="absolute bottom-3 right-3 w-8 h-8 bg-white border border-black rounded-sm flex items-center justify-center hover:bg-gray-100 active:bg-gray-200 transition-colors">
+          <i data-lucide="info" class="w-4 h-4"></i>
+        </button>
+        <!-- SKU 编码 -->
+        <span class="sku-text absolute bottom-3 left-3">AVATAR-GENT-MIN-014</span>
+      </div>
+    </section>
+
+    <!-- ===== 身份标签设置 ===== -->
+    <section class="px-4 pb-6">
+      <h2 class="subtitle-uppercase mb-4">IDENTITY TAGS</h2>
+
+      <div class="inv-card">
+        <!-- 性别 -->
+        <div class="px-4 py-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-medium text-on-surface-variant">性别</span>
+            <span class="sku-text">TAG-GND</span>
+          </div>
+          <div class="flex gap-2">
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-black text-white transition-colors" data-group="gender" data-value="male">男</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="gender" data-value="female">女</button>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 年龄段 -->
+        <div class="px-4 py-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-medium text-on-surface-variant">年龄段</span>
+            <span class="sku-text">TAG-AGE</span>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-black text-white transition-colors" data-group="age" data-value="18-25">18-25</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="age" data-value="26-35">26-35</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="age" data-value="36-45">36-45</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="age" data-value="45+">45+</button>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 职业 -->
+        <div class="px-4 py-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-medium text-on-surface-variant">职业</span>
+            <span class="sku-text">TAG-OCP</span>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="occupation" data-value="student">学生</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-black text-white transition-colors" data-group="occupation" data-value="professional">职场</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="occupation" data-value="freelancer">自由职业</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="occupation" data-value="other">其他</button>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 风格偏好 -->
+        <div class="px-4 py-3">
+          <div class="flex items-center justify-between mb-2.5">
+            <span class="text-xs font-medium text-on-surface-variant">风格偏好</span>
+            <span class="sku-text">TAG-STY</span>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-black text-white transition-colors" data-group="style" data-value="minimal">极简</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="style" data-value="street">街头</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="style" data-value="business">商务</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="style" data-value="casual">休闲</button>
+            <button class="tag-btn px-4 py-1.5 rounded-full text-xs font-semibold border border-black bg-white text-black transition-colors" data-group="style" data-value="sport">运动</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 衣橱统计 ===== -->
+    <section class="px-4 pb-6">
+      <h2 class="subtitle-uppercase mb-4">WARDROBE STATS</h2>
+
+      <div class="inv-card">
+        <!-- 总件数 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">总件数</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">12</span>
+            <span class="text-xs text-on-surface-variant">件</span>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 上装 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">上装</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">5</span>
+            <span class="sku-text">TOP</span>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 下装 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">下装</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">3</span>
+            <span class="sku-text">BTM</span>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 外套 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">外套</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">2</span>
+            <span class="sku-text">OUT</span>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 鞋履 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">鞋履</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">1</span>
+            <span class="sku-text">SHO</span>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 配饰 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">配饰</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">1</span>
+            <span class="sku-text">ACC</span>
+          </div>
+        </div>
+
+        <!-- 1px细黑线分隔 -->
+        <div class="border-t border-black mx-4"></div>
+
+        <!-- 本月穿搭 -->
+        <div class="px-4 py-3 flex items-center justify-between">
+          <span class="text-sm text-on-surface">本月穿搭</span>
+          <div class="flex items-center gap-1.5">
+            <span class="title-heavy text-xl">8</span>
+            <span class="text-xs text-on-surface-variant">天</span>
+            <span class="sku-text">M-06</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== 操作区 ===== -->
+    <section class="px-4 pb-8">
+      <button id="btn-regenerate" class="w-full py-3.5 bg-black text-white text-sm font-semibold rounded-sm
+                     hover:opacity-90 active:scale-[0.98] transition-all mb-3">
+        重新生成虚拟人物
+      </button>
+      <button id="btn-clear-data" class="w-full py-3.5 bg-white text-red-500 text-sm font-semibold rounded-sm border border-red-500
+                     hover:bg-red-50 active:scale-[0.98] transition-all">
+        清除数据
+      </button>
+    </section>
+
+    <!-- @main-content:end -->
+  </main>
+
+  <script>
+    // === 导航辅助函数 ===
+    function navPush(route) {
+      console.log(`[原型演示] PUSH 到: ${route}`);
+      window.location.href = route;
+    }
+    function navReplace(route) {
+      console.log(`[原型演示] REPLACE 为: ${route}`);
+      window.location.replace(route);
+    }
+    function navReset(route) {
+      console.log(`[原型演示] RESET 到: ${route}`);
+      window.location.href = route;
+    }
+    function navBack() {
+      console.log(`[原型演示] BACK 返回上一页`);
+      if (window.history.length > 1) window.history.back();
+    }
+
+    $(function () {
+      // === TabBar 导航 ===
+      $('#nav-home').on('click', function (e) {
+        e.preventDefault();
+        navReset('home.html');
+      });
+      $('#nav-recommend').on('click', function (e) {
+        e.preventDefault();
+        navReset('recommend.html');
+      });
+      $('#nav-calendar').on('click', function (e) {
+        e.preventDefault();
+        navReset('calendar.html');
+      });
+      $('#nav-profile').on('click', function (e) {
+        e.preventDefault();
+        navReset('profile.html');
+      });
+
+      // === 身份标签切换 ===
+      // 点击同一组内的标签：选中变黑底白字，其余变白底黑字
+      // 每组（gender/age/occupation/style）只能选中一个
+      $('.tag-btn').on('click', function () {
+        var group = $(this).data('group');
+        // 同组标签重置为白底黑字
+        $('.tag-btn[data-group="' + group + '"]').removeClass('bg-black text-white').addClass('bg-white text-black');
+        // 当前选中变黑底白字
+        $(this).removeClass('bg-white text-black').addClass('bg-black text-white');
+
+        // 后续应实现：
+        // 1. 收集当前所有标签选中值，调用接口更新用户画像
+        // 2. 根据新标签重新生成虚拟人物形象
+        // 3. 虚拟人物展示区更新为新图
+        console.log('[标签切换] 组:', group, '值:', $(this).data('value'));
+      });
+
+      // === 虚拟人物 Info 图标 ===
+      // 后续应实现：
+      // 1. 点击后弹出底部模态框，展示虚拟人物生成说明
+      // 2. 说明内容包括：基于用户身份标签（性别、年龄段、职业、风格偏好）自动生成
+      // 3. 展示当前标签组合信息
+      // 4. 提供"重新生成"快捷入口
+      $('#btn-avatar-info').on('click', function () {
+        console.log('[虚拟人物信息] 点击Info图标，应弹出虚拟人物生成说明弹窗');
+      });
+
+      // === 重新生成虚拟人物 ===
+      // 后续应实现：
+      // 1. 收集当前所有标签选中值
+      // 2. 调用后端接口，根据标签组合重新生成虚拟人物形象
+      // 3. 生成过程中按钮显示loading状态（文字变为"生成中..."，禁止重复点击）
+      // 4. 生成完成后更新虚拟人物展示区的图片
+      // 5. 更新SKU编码
+      $('#btn-regenerate').on('click', function () {
+        console.log('[重新生成] 根据当前标签重新生成虚拟人物');
+      });
+
+      // === 清除数据 ===
+      // 后续应实现：
+      // 1. 弹出确认弹窗，提示"确定清除所有衣橱数据？此操作不可恢复"
+      // 2. 确认后调用接口清除用户衣橱数据
+      // 3. 清除成功后重置衣橱统计为0，虚拟人物恢复默认
+      // 4. 取消则关闭弹窗不做任何操作
+      $('#btn-clear-data').on('click', function () {
+        console.log('[清除数据] 应弹出确认弹窗，确认后清除所有衣橱数据');
+      });
+    });
+  </script>
+
+  <script>lucide.createIcons();</script>
+</body>
+
+</html>
