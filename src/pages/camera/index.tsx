@@ -87,15 +87,30 @@ export default function CameraPage() {
   const recognizeFromImage = async (filePath: string) => {
     setRecognizing(true)
     try {
-      const res: any = await Network.uploadFile({
-        url: '/api/clothes/recognize',
+      // 第一步：上传图片获取URL
+      const uploadRes: any = await Network.uploadFile({
+        url: '/api/clothes/upload',
         filePath,
         name: 'file',
       })
+      console.log('上传响应:', uploadRes.data)
+      const uploadData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
+      if (uploadData?.code !== 200 || !uploadData?.data?.url) {
+        Taro.showToast({ title: '图片上传失败', icon: 'none' })
+        return
+      }
+      const imageUrl = uploadData.data.url
+
+      // 第二步：用URL调用AI识别
+      const res: any = await Network.request({
+        url: '/api/clothes/recognize',
+        method: 'POST',
+        data: { image_url: imageUrl },
+      })
       console.log('AI识别响应:', res.data)
-      const resData = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
-      if (resData?.code === 200 && resData?.data?.items?.length > 0) {
-        const recognizedItems = resData.data.items.map((item: any, idx: number) => ({
+      const resData = res.data
+      if (resData?.code === 200 && resData?.data?.length > 0) {
+        const recognizedItems = resData.data.map((item: any, idx: number) => ({
           name: item.name || '未识别',
           category: item.category || 'top',
           color_tags: item.color_tags || [],
@@ -103,7 +118,7 @@ export default function CameraPage() {
           style_tags: item.style_tags || [],
           brand: item.brand || '',
           sku: `${CATEGORY_SKU_MAP[item.category] || 'ITM'}-${(item.color_tags?.[0] || 'XX').slice(0, 2).toUpperCase()}-${String(idx + 1).padStart(3, '0')}`,
-          image_url: item.image_url || filePath,
+          image_url: imageUrl,
           expanded: false,
         }))
         setItems(recognizedItems)
@@ -133,15 +148,19 @@ export default function CameraPage() {
     setGeneratingBg(true)
     try {
       for (let i = 0; i < items.length; i++) {
-        if (!items[i].image_url || items[i].image_url.startsWith('http')) continue
-        const res: any = await Network.uploadFile({
-          url: '/api/clothes/generate-bg',
-          filePath: items[i].image_url,
-          name: 'file',
+        if (!items[i].image_url || !items[i].image_url.startsWith('http')) continue
+        const res: any = await Network.request({
+          url: '/api/clothes/product-image',
+          method: 'POST',
+          data: {
+            description: items[i].style_tags?.join(',') + ' ' + items[i].name,
+            category: items[i].category,
+            name: items[i].name,
+          },
         })
-        const resData = typeof res.data === 'string' ? JSON.parse(res.data) : res.data
-        if (resData?.code === 200 && resData?.data?.image_url) {
-          setItems(prev => prev.map((item, idx) => idx === i ? { ...item, image_url: resData.data.image_url } : item))
+        const resData = res.data as any
+        if (resData?.code === 200 && resData?.data?.url) {
+          setItems(prev => prev.map((item, idx) => idx === i ? { ...item, image_url: resData.data.url } : item))
         }
       }
       Taro.showToast({ title: '白底图已生成', icon: 'success' })
