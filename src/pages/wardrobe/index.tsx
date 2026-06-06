@@ -1,9 +1,8 @@
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState, useCallback } from 'react'
-import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
-import { Plus, Trash2, ChevronRight } from 'lucide-react-taro'
+import { Plus, Trash2 } from 'lucide-react-taro'
 import './index.css'
 
 const CATEGORIES = [
@@ -147,74 +146,74 @@ export default function WardrobePage() {
         </ScrollView>
       </View>
 
-      <ScrollView scrollY className="flex-1" style={{ height: 'calc(100vh - 48px - 48px - 56px)' }}>
-        {/* 列表式衣物展示 */}
+      {/* 网格衣物展示 */}
+      <ScrollView scrollY style={{ height: 'calc(100vh - 48px - 48px - 56px)' }}>
         <View className="px-4 pt-3">
-          {clothesList.map((item, index) => (
-            <View key={item.id} className="inv-card rounded-sm mb-3 flex flex-row overflow-hidden">
-              {/* 左侧1:1缩略图 */}
-              <View className="flex-shrink-0 border-r border-black" style={{ width: '80px', position: 'relative', paddingBottom: '80px', backgroundColor: '#fafafa' }}>
-                {item.image_url ? (
-                  <Image
-                    src={item.image_url}
-                    mode="aspectFill"
-                    style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
-                  />
-                ) : (
-                  <View className="absolute top-0 left-0 w-full h-full flex items-center justify-center" style={{ backgroundColor: '#fafafa' }}>
-                    <Text className="block text-2xl">👗</Text>
+          {/* 2列网格 */}
+          <View className="grid-cols-2" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            {clothesList.map((item, index) => (
+              <View key={item.id} className="wardrobe-card rounded-sm overflow-hidden border border-black">
+                {/* 1:1正方形缩略图 */}
+                <View style={{ position: 'relative', paddingBottom: '100%', backgroundColor: '#fafafa' }}>
+                  {item.image_url ? (
+                    <Image
+                      src={item.image_url}
+                      mode="aspectFill"
+                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+                    />
+                  ) : (
+                    <View className="absolute top-0 left-0 w-full h-full flex items-center justify-center" style={{ backgroundColor: '#fafafa' }}>
+                      <Text className="block text-3xl">👗</Text>
+                    </View>
+                  )}
+                  {/* 左上角SKU */}
+                  <View className="absolute top-1 left-1">
+                    <Text className="inv-qty rounded-sm">{generateSku(item, index)}</Text>
                   </View>
-                )}
-                <View className="absolute top-1 left-1">
-                  <Text className="inv-qty rounded-sm">1x</Text>
+                  {/* 右上角删除按钮 */}
+                  <View
+                    className="absolute top-1 right-1 bg-white rounded-full flex items-center justify-center"
+                    style={{ width: '22px', height: '22px', border: '1px solid #000' }}
+                    onClick={() => setDeleteTarget(item)}
+                  >
+                    <Trash2 size={10} color="#000" />
+                  </View>
+                </View>
+
+                {/* 底部信息 */}
+                <View className="px-2 py-2 border-t border-black">
+                  <Text className="block text-xs font-bold truncate">{item.name}</Text>
+                  <View className="flex flex-row items-center mt-1" style={{ gap: '4px' }}>
+                    <Text className="sku-text">{CATEGORY_LABEL_MAP[item.category] || item.category}</Text>
+                    {item.color_tags?.[0] && (
+                      <>
+                        <Text className="sku-text">·</Text>
+                        <Text className="sku-text">{item.color_tags[0]}</Text>
+                      </>
+                    )}
+                  </View>
                 </View>
               </View>
+            ))}
+          </View>
 
-              {/* 右侧信息 */}
-              <View className="flex-1 p-3 flex flex-col justify-between">
-                <View>
-                  <View className="flex flex-row items-center justify-between">
-                    <Text className="block text-sm font-bold truncate" style={{ maxWidth: '70%' }}>{item.name}</Text>
-                    <View onClick={() => setDeleteTarget(item)}>
-                      <Trash2 size={14} color="#999" />
-                    </View>
-                  </View>
-                  <View className="flex flex-row items-center mt-1" style={{ gap: '6px' }}>
-                    <Text className="sku-text">{generateSku(item, index)}</Text>
-                    <Text className="sku-text">·</Text>
-                    <Text className="sku-text">{CATEGORY_LABEL_MAP[item.category] || item.category}</Text>
-                  </View>
-                </View>
-                <View className="flex flex-row items-center justify-between mt-2">
-                  <View className="flex flex-row flex-wrap" style={{ gap: '4px' }}>
-                    {item.color_tags?.slice(0, 2).map((tag) => (
-                      <Text key={tag} className="sku-text border border-black px-1">{tag}</Text>
-                    ))}
-                    {item.season_tags?.slice(0, 1).map((tag) => (
-                      <Text key={tag} className="sku-text border border-black px-1">{tag}</Text>
-                    ))}
-                  </View>
-                  <ChevronRight size={14} color="#999" />
-                </View>
+          {/* 空状态 */}
+          {clothesList.length === 0 && !loading && (
+            <View className="flex flex-col items-center justify-center py-16">
+              <Text className="block text-4xl mb-3">👗</Text>
+              <Text className="block text-base font-bold mb-1">衣橱空空如也</Text>
+              <Text className="block text-sm mb-4" style={{ color: '#737373' }}>拍照录入第一件衣物吧</Text>
+              <View
+                className="bg-black text-white rounded-sm px-6 py-2 flex flex-row items-center"
+                style={{ gap: '4px' }}
+                onClick={handleGoCamera}
+              >
+                <Plus size={16} color="#FFFFFF" />
+                <Text className="text-white text-sm font-bold">录入衣物</Text>
               </View>
             </View>
-          ))}
+          )}
         </View>
-
-        {/* 空状态 */}
-        {clothesList.length === 0 && !loading && (
-          <View className="flex flex-col items-center justify-center py-16">
-            <Text className="block text-4xl mb-3">👗</Text>
-            <Text className="block text-base font-bold mb-1">衣橱空空如也</Text>
-            <Text className="block text-sm mb-4" style={{ color: '#737373' }}>拍照录入第一件衣物吧</Text>
-            <Button className="bg-black text-white rounded-sm" onClick={handleGoCamera}>
-              <View className="flex flex-row items-center" style={{ gap: '4px' }}>
-                <Plus size={16} color="#FFFFFF" />
-                <Text className="text-white text-sm">录入衣物</Text>
-              </View>
-            </Button>
-          </View>
-        )}
       </ScrollView>
 
       {/* 删除确认弹窗 */}
@@ -235,14 +234,20 @@ export default function WardrobePage() {
             </Text>
             <View className="flex flex-row" style={{ gap: '12px' }}>
               <View className="flex-1">
-                <Button className="w-full border border-black bg-white text-black rounded-sm" onClick={() => setDeleteTarget(null)}>
+                <View
+                  className="w-full border border-black bg-white text-black rounded-sm flex items-center justify-center py-2"
+                  onClick={() => setDeleteTarget(null)}
+                >
                   <Text className="text-black text-sm">取消</Text>
-                </Button>
+                </View>
               </View>
               <View className="flex-1">
-                <Button className="w-full bg-black text-white rounded-sm" onClick={handleDelete}>
+                <View
+                  className="w-full bg-black text-white rounded-sm flex items-center justify-center py-2"
+                  onClick={handleDelete}
+                >
                   <Text className="text-white text-sm">删除</Text>
-                </Button>
+                </View>
               </View>
             </View>
           </View>
