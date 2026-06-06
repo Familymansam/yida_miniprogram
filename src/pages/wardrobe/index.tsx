@@ -120,21 +120,6 @@ export default function WardrobePage() {
             )
           })}
 
-          {/* 底部录入按钮 */}
-          <View className="flex-1 flex items-center justify-center">
-            <View
-              className="flex flex-col items-center justify-center active:opacity-60"
-              style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '50%',
-                border: '1px solid #000',
-              }}
-              onClick={handleGoCamera}
-            >
-              <Plus size={18} color="#000" />
-            </View>
-          </View>
         </View>
 
         {/* 右侧内容区 */}
@@ -238,6 +223,27 @@ export default function WardrobePage() {
             </View>
           )}
         </ScrollView>
+      </View>
+
+      {/* 右下角浮动录入按钮 */}
+      <View
+        style={{
+          position: 'fixed',
+          right: 16,
+          bottom: 80,
+          width: '48px',
+          height: '48px',
+          borderRadius: '50%',
+          border: '1px solid #000',
+          backgroundColor: '#fff',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 50,
+        }}
+        onClick={handleGoCamera}
+      >
+        <Plus size={20} color="#000" />
       </View>
 
       {/* 删除确认弹窗 */}
