@@ -46,10 +46,11 @@ export default function RecommendPage() {
 
   const fetchClothesCount = useCallback(async () => {
     try {
-      const res = await Network.request({ url: '/api/clothes/list' })
+      const res = await Network.request({ url: '/api/clothes' })
       const resData = res.data as any
-      if (resData?.code === 200 && resData?.data?.list) {
-        setClothesCount(resData.data.list.length)
+      if (resData?.code === 200) {
+        const list = resData?.data?.list || resData?.data || []
+        setClothesCount(Array.isArray(list) ? list.length : 0)
       }
     } catch (err) {
       console.error('获取衣物数量失败:', err)
