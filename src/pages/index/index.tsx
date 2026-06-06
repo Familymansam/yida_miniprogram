@@ -1,40 +1,9 @@
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState, useCallback } from 'react'
-import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
-import { Search, ScanLine, Plus, ChevronRight } from 'lucide-react-taro'
+import { ChevronRight, Plus } from 'lucide-react-taro'
 import './index.css'
-
-const CATEGORIES = [
-  { key: 'all', label: '全部' },
-  { key: 'top', label: '上装' },
-  { key: 'bottom', label: '下装' },
-  { key: 'outerwear', label: '外套' },
-  { key: 'shoes', label: '鞋履' },
-  { key: 'accessory', label: '配饰' },
-]
-
-const CATEGORY_SKU_MAP: Record<string, string> = {
-  top: 'TOP',
-  bottom: 'BTM',
-  outerwear: 'OUT',
-  shoes: 'SHS',
-  bag: 'BAG',
-  accessory: 'ACC',
-}
-
-interface ClothesItem {
-  id: number
-  name: string
-  category: string
-  image_url: string
-  color_tags: string[]
-  season_tags: string[]
-  style_tags: string[]
-  brand: string
-  created_at: string
-}
 
 interface TodayOutfit {
   scene_label: string
@@ -50,28 +19,7 @@ interface TodayOutfit {
 }
 
 export default function IndexPage() {
-  const [activeTab, setActiveTab] = useState('all')
-  const [clothesList, setClothesList] = useState<ClothesItem[]>([])
-  const [allClothes, setAllClothes] = useState<ClothesItem[]>([])
-  const [loading, setLoading] = useState(false)
   const [todayOutfit, setTodayOutfit] = useState<TodayOutfit | null>(null)
-
-  const fetchClothes = useCallback(async () => {
-    setLoading(true)
-    try {
-      const res = await Network.request({ url: '/api/clothes/list' })
-      console.log('衣物列表响应:', res.data)
-      const resData = res.data as any
-      if (resData?.code === 200 && resData?.data?.list) {
-        setAllClothes(resData.data.list)
-        filterByTab(activeTab, resData.data.list)
-      }
-    } catch (err) {
-      console.error('获取衣物列表失败:', err)
-    } finally {
-      setLoading(false)
-    }
-  }, [activeTab])
 
   const fetchTodayOutfit = useCallback(async () => {
     try {
@@ -97,36 +45,15 @@ export default function IndexPage() {
   }, [])
 
   useDidShow(() => {
-    fetchClothes()
     fetchTodayOutfit()
   })
 
-  const filterByTab = (tab: string, list?: ClothesItem[]) => {
-    const source = list || allClothes
-    if (tab === 'all') {
-      setClothesList(source)
-    } else {
-      setClothesList(source.filter((c) => c.category === tab))
-    }
-  }
-
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab)
-    filterByTab(tab)
+  const handleGoRecommend = () => {
+    Taro.switchTab({ url: '/pages/recommend/index' })
   }
 
   const handleGoCamera = () => {
     Taro.navigateTo({ url: '/pages/camera/index' })
-  }
-
-  const handleGoRecommend = () => {
-    Taro.switchTab({ url: '/pages/wardrobe/index' })
-  }
-
-  const generateSku = (item: ClothesItem, index: number) => {
-    const prefix = CATEGORY_SKU_MAP[item.category] || 'ITM'
-    const colorCode = item.color_tags?.[0]?.slice(0, 2)?.toUpperCase() || 'XX'
-    return `${prefix}-${colorCode}-${String(index + 1).padStart(3, '0')}`
   }
 
   return (
@@ -134,10 +61,7 @@ export default function IndexPage() {
       {/* 顶部 Header */}
       <View className="bg-background flex flex-row items-center justify-between px-4 border-b border-black" style={{ height: '48px' }}>
         <Text className="title-heavy text-base">YIDA</Text>
-        <View className="flex flex-row items-center" style={{ gap: '12px' }}>
-          <Search size={16} color="#737373" />
-          <ScanLine size={16} color="#737373" />
-        </View>
+        <Text className="sku-text">TODAY&apos;S OUTFIT</Text>
       </View>
 
       <ScrollView scrollY className="flex-1" style={{ height: 'calc(100vh - 48px - 56px)' }}>
@@ -217,77 +141,38 @@ export default function IndexPage() {
           </View>
         </View>
 
-        {/* 衣橱分类Tab栏 */}
-        <View className="px-4 pt-5">
-          <ScrollView scrollX className="flex flex-row" style={{ gap: '8px' }}>
-            {CATEGORIES.map((cat) => (
-              <View
-                key={cat.key}
-                className={`flex-shrink-0 border rounded-sm px-4 py-2 ${activeTab === cat.key ? 'category-tab-active' : 'category-tab-inactive'}`}
-                style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.1em' }}
-                onClick={() => handleTabChange(cat.key)}
-              >
-                <Text className={activeTab === cat.key ? 'text-white' : 'text-black'} style={{ fontSize: '11px', fontWeight: 700 }}>
-                  {cat.label}
-                </Text>
+        {/* 快捷操作 */}
+        <View className="px-4 pt-4">
+          <View className="flex flex-row" style={{ gap: '12px' }}>
+            <View
+              className="flex-1 inv-card rounded-sm p-3 flex flex-row items-center"
+              style={{ gap: '8px' }}
+              onClick={handleGoRecommend}
+            >
+              <Text className="inv-qty rounded-sm">3</Text>
+              <View>
+                <Text className="block text-sm font-bold">获取推荐</Text>
+                <Text className="block sku-text">AI SMART PICK</Text>
               </View>
-            ))}
-          </ScrollView>
-        </View>
-
-        {/* 衣物网格列表 */}
-        <View className="px-4 pt-4 pb-4">
-          {/* 标题行 */}
-          <View className="flex flex-row items-baseline justify-between mb-3">
-            <View className="flex flex-row items-baseline" style={{ gap: '8px' }}>
-              <Text className="title-heavy text-xl">我的衣橱</Text>
-              <Text className="subtitle-uppercase">WARDROBE</Text>
-            </View>
-            <Text className="sku-text">{`${clothesList.length} ITEMS`}</Text>
-          </View>
-
-          {/* 2列网格 */}
-          <View className="grid grid-cols-2 gap-3">
-            {clothesList.map((item, index) => (
-              <View key={item.id} className="inv-card rounded-sm overflow-hidden">
-                <View className="border-b border-black" style={{ position: 'relative', paddingBottom: '100%', backgroundColor: '#fafafa' }}>
-                  {item.image_url ? (
-                    <Image
-                      src={item.image_url}
-                      mode="aspectFill"
-                      style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
-                    />
-                  ) : (
-                    <View className="absolute top-0 left-0 w-full h-full flex items-center justify-center" style={{ backgroundColor: '#fafafa' }}>
-                      <Text className="block text-2xl">👗</Text>
-                    </View>
-                  )}
-                </View>
-                <View className="p-2">
-                  <Text className="block truncate" style={{ fontSize: '12px', fontWeight: 700 }}>{item.name}</Text>
-                  <View className="flex flex-row items-center justify-between mt-1">
-                    <Text className="sku-text">{generateSku(item, index)}</Text>
-                    <Text className="inv-qty rounded-sm">1x</Text>
-                  </View>
-                </View>
+              <View className="ml-auto">
+                <ChevronRight size={14} color="#000" />
               </View>
-            ))}
-          </View>
-
-          {/* 空状态 */}
-          {clothesList.length === 0 && !loading && (
-            <View className="flex flex-col items-center justify-center py-16">
-              <Text className="block text-4xl mb-3">👗</Text>
-              <Text className="block text-base font-bold mb-1">衣橱空空如也</Text>
-              <Text className="block text-sm mb-4" style={{ color: '#737373' }}>拍照录入第一件衣物吧</Text>
-              <Button className="bg-black text-white rounded-sm" onClick={handleGoCamera}>
-                <View className="flex flex-row items-center" style={{ gap: '4px' }}>
-                  <Plus size={16} color="#FFFFFF" />
-                  <Text className="text-white text-sm">录入衣物</Text>
-                </View>
-              </Button>
             </View>
-          )}
+            <View
+              className="flex-1 inv-card rounded-sm p-3 flex flex-row items-center"
+              style={{ gap: '8px' }}
+              onClick={handleGoCamera}
+            >
+              <Plus size={14} color="#000" />
+              <View>
+                <Text className="block text-sm font-bold">录入衣物</Text>
+                <Text className="block sku-text">ADD NEW ITEM</Text>
+              </View>
+              <View className="ml-auto">
+                <ChevronRight size={14} color="#000" />
+              </View>
+            </View>
+          </View>
         </View>
       </ScrollView>
 
