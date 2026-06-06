@@ -205,11 +205,41 @@
               </div>
             </div>
           </div>
-          <!-- 右侧60%：虚拟人物穿着效果图 -->
-          <div class="w-[60%] bg-surface-container-lowest flex items-center justify-center min-h-[220px]">
-            <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=600&fit=crop" 
-                 alt="约会穿搭效果展示" data-category="服饰时尚"
-                 class="w-full h-full object-cover" />
+          <!-- 右侧60%：虚拟人物穿着效果图（纯白影棚+简单家具装饰+亚洲面孔） -->
+          <div class="w-[60%] relative min-h-[280px]" style="background: #FFFFFF;">
+            <!-- 纯白背景 + 极简家具装饰SVG -->
+            <svg class="absolute inset-0 w-full h-full" viewBox="0 0 300 400" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- 纯白背景 -->
+              <rect width="300" height="400" fill="#FFFFFF"/>
+              <!-- 地板线 -->
+              <line x1="0" y1="340" x2="300" y2="340" stroke="#E5E5E5" stroke-width="0.5"/>
+              <!-- 左侧：极简绿植 -->
+              <rect x="24" y="260" width="16" height="22" rx="2" fill="#F0F0F0" stroke="#D4D4D4" stroke-width="0.5"/>
+              <ellipse cx="32" cy="248" rx="14" ry="16" fill="#D4E8D4" stroke="#B8CCB8" stroke-width="0.5"/>
+              <ellipse cx="28" cy="252" rx="8" ry="10" fill="#C5DCC5"/>
+              <!-- 右侧：极简圆凳 -->
+              <ellipse cx="258" cy="298" rx="22" ry="6" fill="#F5F5F5" stroke="#D4D4D4" stroke-width="0.5"/>
+              <rect x="248" y="298" width="4" height="42" fill="#E8E8E8"/>
+              <rect x="264" y="298" width="4" height="42" fill="#E8E8E8"/>
+              <line x1="245" y1="340" x2="270" y2="340" stroke="#E0E0E0" stroke-width="0.5"/>
+              <!-- 右上角：极简挂衣钩 -->
+              <line x1="265" y1="20" x2="265" y2="55" stroke="#D4D4D4" stroke-width="1"/>
+              <circle cx="265" cy="55" r="3" fill="none" stroke="#D4D4D4" stroke-width="0.8"/>
+              <!-- 左上角：极简壁挂镜 -->
+              <rect x="20" y="30" width="50" height="70" rx="2" fill="none" stroke="#E0E0E0" stroke-width="0.8"/>
+              <rect x="24" y="34" width="42" height="62" rx="1" fill="#F8F8F8"/>
+            </svg>
+            <!-- 亚洲面孔虚拟人物（居中站立，穿搭展示） -->
+            <div class="absolute inset-0 flex items-end justify-center" style="padding-bottom: 60px;">
+              <img src="https://images.unsplash.com/photo-1539109136881-3be0616acf4b?w=400&h=560&fit=crop&crop=center" 
+                   alt="亚洲女性穿着约会穿搭站立展示" data-category="服饰时尚"
+                   class="h-[85%] w-auto object-cover object-top" style="filter: contrast(1.02) brightness(1.04);" />
+            </div>
+            <!-- 底部场景标注 -->
+            <div class="absolute bottom-2 left-2 right-2 flex justify-between items-end">
+              <span class="sku-text">STUDIO SET · NATURAL LIGHT</span>
+              <span class="inv-qty rounded-sm">LOOK 01</span>
+            </div>
           </div>
         </div>
         <!-- 底部查看更多 -->
