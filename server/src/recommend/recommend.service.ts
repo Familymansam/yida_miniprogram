@@ -107,15 +107,17 @@ export class RecommendService {
       {"id": 1, "name": "白色T恤", "category": "top", "category_label": "上装", "reason": "简洁百搭"}
     ],
     "overall_reason": "简约休闲风，白色T恤搭配牛仔裤，干净利落",
-    "style_description": "A young man wearing a white crew-neck t-shirt paired with dark blue slim-fit jeans and white canvas sneakers, walking in a cozy cafe, warm soft lighting, casual relaxed atmosphere, full body shot, fashion photography"
+    "style_description": "An Asian model wearing a white crew-neck t-shirt paired with dark blue slim-fit jeans and white canvas sneakers, standing in a pure white photography studio with a white chair and potted plant, clean white background, real furniture props, full body shot, fashion photography"
   }
 ]
 
 style_description要求：
 - 用英文描述，包含人物穿着各单品的完整效果
-- 描述场景氛围（如cafe、park、office等）
-- 强调full body shot, fashion photography
+- 必须描述为Asian model（亚洲面孔模特），在纯白影棚背景中展示穿搭
+- 场景中必须有真实的家具道具装饰（如白色椅子、绿植盆栽、时尚杂志、耳机、落地灯等实物），营造专业摄影棚氛围
+- 强调pure white studio background, full body shot, fashion photography, editorial style
 - 描述要具体到每件衣物的颜色、款式、材质
+- 禁止户外场景、禁止杂乱背景、禁止卡通/插画风格
 
 只返回JSON数组，不要其他内容。`;
 
@@ -182,7 +184,7 @@ ${JSON.stringify(clothesDescList, null, 2)}
       outfitOptions.map(async (option, idx) => {
         try {
           const styleDesc = option.style_description || option.overall_reason || 'casual everyday outfit';
-          const prompt = `Fashion outfit photography, ${styleDesc}, professional fashion editorial style, well-lit studio quality, vibrant colors, detailed fabric textures, stylish composition`;
+          const prompt = `Fashion outfit photography, ${styleDesc}, Asian model standing in a pure white photography studio with real furniture props (white chair, potted plant, fashion magazines, headphones, floor lamp), clean white background, professional fashion editorial style, well-lit studio with soft natural lighting, vibrant colors, detailed fabric textures, stylish composition, full body shot`;
 
           console.log(`方案${idx + 1} 生成效果图 - prompt:`, prompt);
 
