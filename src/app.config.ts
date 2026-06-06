@@ -14,7 +14,7 @@ export default defineAppConfig({
     navigationBarTextStyle: 'black'
   },
   tabBar: {
-    color: '#737373',
+    color: '#999999',
     selectedColor: '#000000',
     backgroundColor: '#FFFFFF',
     borderStyle: 'black',
@@ -28,14 +28,14 @@ export default defineAppConfig({
       {
         pagePath: 'pages/wardrobe/index',
         text: '我的衣橱',
-        iconPath: './assets/tabbar/layout-list.png',
-        selectedIconPath: './assets/tabbar/layout-list-active.png',
+        iconPath: './assets/tabbar/door-open.png',
+        selectedIconPath: './assets/tabbar/door-open-active.png',
       },
       {
         pagePath: 'pages/recommend/index',
         text: '推荐',
-        iconPath: './assets/tabbar/sparkles.png',
-        selectedIconPath: './assets/tabbar/sparkles-active.png',
+        iconPath: './assets/tabbar/compass.png',
+        selectedIconPath: './assets/tabbar/compass-active.png',
       },
       {
         pagePath: 'pages/profile/index',
