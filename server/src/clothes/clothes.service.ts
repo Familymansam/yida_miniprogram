@@ -56,27 +56,25 @@ export class ClothesService {
     const config = new Config();
     const client = new LLMClient(config);
 
-    const prompt = `你是一个专业的服装视觉识别系统。请仔细查看这张图片，识别其中所有独立的服饰单品。
+    const prompt = `你是一个专业的服装视觉识别系统。请仔细查看这张图片，只识别其中最突出、最清晰的**那一件**服饰单品。
 
 关键要求：
-1. 如果图片中包含多件衣物（如人物穿着的上装+下装、多件叠放、多个人物等），请分别识别每一件独立的服饰单品
-2. 返回JSON数组格式，每个元素代表一件衣物
-3. 只返回JSON数组，不要其他内容（不要markdown代码块，不要解释文字）
-4. 如果没有衣物，返回空数组 []
+1. 只返回一件衣物的识别结果，不要识别多件。选择图片中最突出、占据画面最大面积的那件
+2. 必须是单件独立产品，不能包含其他衣物或配饰
+3. 返回JSON对象格式（不是数组），只包含这一件衣物的信息
+4. 只返回JSON对象，不要其他内容（不要markdown代码块，不要解释文字）
+5. 如果图片中没有衣物，返回 null
 
-每个衣物对象包含以下字段：
+衣物对象包含以下字段：
 - category: 品类，只能是以下之一: top(上装), bottom(下装), outerwear(外套), shoes(鞋子), bag(包袋), accessory(配饰)
 - name: 衣物名称，简短描述，如"白色圆领T恤"
 - color_tags: 颜色标签数组，从以下选取: ["黑","白","灰","红","蓝","绿","黄","棕","粉","紫","米","卡其"]
 - season_tags: 季节标签数组，从以下选取: ["春","夏","秋","冬","四季"]
 - style_tags: 风格标签数组，从以下选取: ["休闲","正式","运动","街头","优雅","甜美","复古","简约"]
-- description: 对衣物的详细英文描述，用于AI生成白底商品图，必须包含: 类型、颜色、材质感、领型/袖型/裤型、图案/纹理、版型细节、长度等，例如: "A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns, regular fit"
+- description: 对该单件衣物的详细英文描述，用于AI生成白底正视图商品图，必须包含: 类型、颜色、材质感、领型/袖型/裤型、图案/纹理、版型细节、长度等，重点描述该衣物从正面平铺展示时的完整外观，例如: "A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns, regular fit, front view flat lay presentation"
 
 示例返回格式：
-[
-  {"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"],"description":"A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns, regular fit"},
-  {"category":"bottom","name":"蓝色牛仔短裤","color_tags":["蓝"],"season_tags":["夏"],"style_tags":["休闲","街头"],"description":"Blue denim shorts with distressed details, mid-rise waist, frayed hem, classic five-pocket design, relaxed fit"}
-]`;
+{"category":"top","name":"白色圆领T恤","color_tags":["白"],"season_tags":["春","夏","秋"],"style_tags":["休闲","简约"],"description":"A white cotton crew-neck short-sleeve T-shirt with a clean minimal design, smooth fabric texture, no patterns, regular fit, front view flat lay presentation"}`;
 
     const messages = [
       {
@@ -336,8 +334,8 @@ export class ClothesService {
   ): Promise<{ url: string; key: string }> {
     const categoryLabel = CATEGORY_LABELS[category] || '衣物';
     const clothingDesc = description || `${name || categoryLabel}`;
-    // 关键：生成平面平铺白底商品图，不是人物上身效果
-    const prompt = `Professional e-commerce product photography, ${clothingDesc}, clothing item laid completely flat on a pristine pure white background, top-down flat lay view, showing the complete silhouette and full shape, fabric texture and weave clearly visible, any prints patterns embroidery or decorative details fully visible and sharp, professional studio soft lighting, no harsh shadows, no person, no mannequin, no model, no human body parts, just the garment spread flat and fully extended to display its actual cut and shape, crisp sharp details, clean minimal aesthetic, high-end fashion catalog photo`;    
+    // 关键：生成电商正视图白底商品图，单件产品，不包含其他物品
+    const prompt = `Professional e-commerce product photography, front view of a single ${clothingDesc}, the garment standing upright facing the camera as if on an invisible hanger or mannequin, pure white background (#FFFFFF), centered composition filling the frame, professional studio soft lighting, no shadows on background, fabric texture clearly visible, all design details (collar, buttons, pockets, seams, patterns) fully visible from the front, no other clothing items or accessories, no person wearing it, no mannequin visible, no body parts, just this single garment piece perfectly displayed from the front, high-end fashion catalog photo, clean minimal aesthetic, the garment must fill the entire frame edge-to-edge vertically and horizontally as much as possible`;
 
     console.log('生成白底图 - prompt:', prompt);
 

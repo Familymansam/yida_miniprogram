@@ -223,7 +223,8 @@ export default function CameraPage() {
       <ScrollView scrollY style={{ height: 'calc(100vh - 48px - 72px)' }}>
         {/* 取景框/预览区 */}
         <View className="px-4 pt-4">
-          <View className="border border-black overflow-hidden relative" style={{ height: '320px', backgroundColor: '#F5F5F5' }}>
+          <View className="border border-black overflow-hidden relative" style={{ backgroundColor: '#F5F5F5', paddingBottom: '75%' }}>
+            <View className="absolute inset-0">
             {photoUrl ? (
               <>
                 <Image src={photoUrl} mode="aspectFill" className="w-full h-full" />
@@ -245,11 +246,12 @@ export default function CameraPage() {
 
             {/* 识别中遮罩 */}
             {recognizing && (
-              <View className="absolute inset-0 bg-white bg-opacity-80 flex flex-col items-center justify-center" style={{ gap: '8px' }}>
+              <View className="absolute inset-0 flex flex-col items-center justify-center" style={{ gap: '8px', backgroundColor: 'rgba(255,255,255,0.8)' }}>
                 <View className="w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
                 <Text className="block text-xs font-medium tracking-wide">AI 识别中...</Text>
               </View>
             )}
+            </View>{/* end absolute inset-0 */}
           </View>
 
           {/* 拍照 & 相册按钮 */}
@@ -291,7 +293,7 @@ export default function CameraPage() {
                 >
                   {/* 左侧1:1商品图 */}
                   <View className="flex-shrink-0 border border-black overflow-hidden bg-white" style={{ width: '80px', height: '80px' }}>
-                    <Image src={item.image_url} mode="aspectFill" className="w-full h-full" />
+                    <Image src={item.image_url} mode="aspectFill" style={{ width: '100%', height: '100%' }} />
                   </View>
                   {/* 右侧信息清单 */}
                   <View className="flex-1 min-w-0 flex flex-col justify-between py-1">
