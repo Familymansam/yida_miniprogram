@@ -223,7 +223,7 @@ export default function CameraPage() {
       <ScrollView scrollY style={{ height: 'calc(100vh - 48px - 72px)' }}>
         {/* 取景框/预览区 - 4:3手机比例，撑满宽度 */}
         <View className="pt-4">
-          <View className="overflow-hidden relative" style={{ backgroundColor: '#F5F5F5', paddingBottom: '75%' }}>
+          <View className="overflow-hidden relative" style={{ backgroundColor: '#F5F5F5', paddingBottom: '100%' }}>
             <View className="absolute inset-0">
             {photoUrl ? (
               <>
