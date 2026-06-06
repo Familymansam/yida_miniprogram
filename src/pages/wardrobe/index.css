@@ -1,1 +1,23 @@
 /* 衣橱管理页样式 - 极简清单风 */
+
+/* 品类Tab横向滚动 */
+.category-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* 1:1正方形缩略图 */
+.thumb-square {
+  position: relative;
+  width: 100%;
+  padding-bottom: 100%;
+  overflow: hidden;
+  background-color: #f5f5f5;
+}
+
+.thumb-square image {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
