@@ -55,7 +55,7 @@ export default function WardrobePage() {
   const fetchClothes = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await Network.request({ url: '/api/clothes/list' })
+      const res = await Network.request({ url: '/api/clothes' })
       console.log('衣物列表响应:', res.data)
       const resData = res.data as any
       if (resData?.code === 200 && resData?.data?.list) {

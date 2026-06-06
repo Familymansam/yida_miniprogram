@@ -169,10 +169,12 @@ export class ClothesController {
     @Headers('x-user-id') userId: string,
   ) {
     console.log('查询衣物请求 - user_id:', userId, 'category:', category);
-    if (!category) {
-      return { code: 400, msg: '请提供品类参数', data: null };
+    if (category) {
+      const list = await this.clothesService.getClothesByCategory(category, userId);
+      return { code: 200, msg: 'success', data: { list } };
     }
-    const list = await this.clothesService.getClothesByCategory(category, userId);
+    // 不传category则返回该用户所有衣物
+    const list = await this.clothesService.getAllClothes(userId);
     return { code: 200, msg: 'success', data: { list } };
   }
 
