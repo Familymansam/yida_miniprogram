@@ -500,7 +500,7 @@ export default function WardrobePage() {
                   style={{ width: 'calc(50% - 4px)' }}
                 >
                   {/* 1:1 缩略图 */}
-                  <View className="relative w-full" style={{ paddingBottom: '100%', backgroundColor: '#FAFAFA' }}>
+                  <View className="relative w-full overflow-hidden rounded-sm" style={{ paddingBottom: '100%', backgroundColor: '#FAFAFA', border: '1px solid #e5e5e5' }}>
                     <Image
                       src={item.image_url}
                       mode="aspectFill"

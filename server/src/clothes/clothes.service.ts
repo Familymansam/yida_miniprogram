@@ -335,7 +335,13 @@ export class ClothesService {
     const categoryLabel = CATEGORY_LABELS[category] || '衣物';
     const clothingDesc = description || `${name || categoryLabel}`;
     // 关键：生成电商正视图微灰底商品图，单件产品，不超边缘，不包含其他物品
-    const prompt = `Professional e-commerce product photography, strictly front view of exactly ONE single ${clothingDesc}, the garment displayed flat and centered as a product showcase photo, the garment should fill as much of the frame as possible while staying fully contained within the image boundaries, minimal margin around the garment (about 5% padding), NOTHING cropped or cut off, very light gray background (#FAFAFA), NOT pure white, professional studio soft even lighting, no shadows, no wrinkles, fabric texture clearly visible, all design details (collar, buttons, pockets, seams, patterns, labels) fully visible from the front, the garment hangs naturally as if on an invisible hanger, absolutely no other clothing items, no accessories, no person wearing it, no mannequin visible, no body parts, no hands, exactly one single garment piece only, the garment must NOT exceed or touch the image edges, high-end fashion catalog product photo, clean minimal aesthetic, no text, no watermark, no logo, no props, no background objects`;
+    const prompt = `Professional e-commerce product photography. STRICT RULES - YOU MUST FOLLOW ALL OF THESE:
+1. EXACTLY ONE single ${clothingDesc} in the image, NOTHING ELSE - no other clothing, no accessories, no props, no other objects of any kind. If the item is a bag, show ONLY the bag. If the item is shoes, show ONLY the shoes. NO outfit combinations, NO styled looks.
+2. STRICTLY FRONT VIEW - the item must face the camera directly, centered and symmetrical. For shoes: top-down or front view showing the full shoe. For bags: front view showing the main face. For all items: the viewer sees the item as it would appear on a product listing page.
+3. COMPLETE AND CONTAINED - the entire item must be fully visible and contained within the frame with a safe margin (8-10% padding on all sides). NOTHING may exceed, touch, or be cropped by the image edges. If the item does not fit, scale it down rather than cropping.
+4. CLEAN BACKGROUND - very light gray background (#FAFAFA), NOT pure white, NO text, NO watermark, NO logo, NO brand name, NO writing of any kind on the image. The image must be a pure product photo.
+5. PRODUCT ONLY - no person wearing it, no mannequin, no body parts, no hands, no hangers visible, no display stand, no shadow.
+6. FILL THE FRAME - the item should be as large as possible while maintaining the safe margin, professional studio soft even lighting, no wrinkles (unless the item itself is naturally wrinkled), fabric texture clearly visible, high-end fashion catalog product photo, clean minimal aesthetic.`;
 
     console.log('生成白底图 - prompt:', prompt);
 
