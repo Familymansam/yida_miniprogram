@@ -1,16 +1,16 @@
+import { useState, useCallback } from 'react'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import Taro from '@tarojs/taro'
-import { useState, useCallback } from 'react'
+import { ArrowLeft, Camera, ImagePlus, X, Check, ChevronDown, ChevronUp } from 'lucide-react-taro'
 import { Button } from '@/components/ui/button'
 import { Network } from '@/network'
-import { ArrowLeft, Camera, ImagePlus, X, ChevronDown, ImageMinus, Check } from 'lucide-react-taro'
 import './index.css'
 
 const CATEGORY_SKU_MAP: Record<string, string> = {
   top: 'TOP',
   bottom: 'BTM',
   outerwear: 'OUT',
-  shoes: 'SHS',
+  shoes: 'SHO',
   bag: 'BAG',
   accessory: 'ACC',
 }
@@ -19,7 +19,7 @@ const CATEGORY_LABEL_MAP: Record<string, string> = {
   top: '上装',
   bottom: '下装',
   outerwear: '外套',
-  shoes: '鞋子',
+  shoes: '鞋履',
   bag: '包袋',
   accessory: '配饰',
 }
@@ -37,49 +37,57 @@ interface RecognizedItem {
 }
 
 export default function CameraPage() {
-  const isMiniApp = [Taro.ENV_TYPE.WEAPP as string, Taro.ENV_TYPE.TT as string].includes(Taro.getEnv() as string)
-
   const [photoUrl, setPhotoUrl] = useState('')
-  const [recognizing, setRecognizing] = useState(false)
   const [items, setItems] = useState<RecognizedItem[]>([])
-  const [saving, setSaving] = useState(false)
+  const [recognizing, setRecognizing] = useState(false)
   const [generatingBg, setGeneratingBg] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   const handleTakePhoto = useCallback(() => {
-    if (!isMiniApp) {
-      // H5 降级：使用 chooseImage
+    if (Taro.getEnv() === Taro.ENV_TYPE.WEAPP) {
+      const ctx = Taro.createCameraContext()
+      ctx.takePhoto({
+        quality: 'high',
+        success: (res: any) => {
+          setPhotoUrl(res.tempImagePath)
+          recognizeFromImage(res.tempImagePath)
+        },
+        fail: (err: any) => {
+          console.error('拍照失败:', err)
+          Taro.showToast({ title: '拍照失败', icon: 'none' })
+        },
+      })
+    } else {
       Taro.chooseImage({
         count: 1,
         sizeType: ['compressed'],
         sourceType: ['camera'],
-        success: (res) => {
-          const tempPath = res.tempFilePaths[0]
-          setPhotoUrl(tempPath)
-          recognizeFromImage(tempPath)
+        success: (res: any) => {
+          const path = res.tempFilePaths[0]
+          setPhotoUrl(path)
+          recognizeFromImage(path)
+        },
+        fail: (err: any) => {
+          console.error('拍照失败:', err)
+          Taro.showToast({ title: '拍照失败', icon: 'none' })
         },
       })
-      return
     }
-    // 小程序端使用 CameraContext
-    const cameraContext = Taro.createCameraContext()
-    cameraContext.takePhoto({
-      quality: 'high',
-      success: (res) => {
-        setPhotoUrl(res.tempImagePath)
-        recognizeFromImage(res.tempImagePath)
-      },
-    })
-  }, [isMiniApp])
+  }, [])
 
   const handleChooseFromAlbum = useCallback(() => {
     Taro.chooseImage({
       count: 1,
       sizeType: ['compressed'],
       sourceType: ['album'],
-      success: (res) => {
-        const tempPath = res.tempFilePaths[0]
-        setPhotoUrl(tempPath)
-        recognizeFromImage(tempPath)
+      success: (res: any) => {
+        const path = res.tempFilePaths[0]
+        setPhotoUrl(path)
+        recognizeFromImage(path)
+      },
+      fail: (err: any) => {
+        console.error('选择图片失败:', err)
+        Taro.showToast({ title: '选择图片失败', icon: 'none' })
       },
     })
   }, [])
@@ -122,6 +130,9 @@ export default function CameraPage() {
           expanded: false,
         }))
         setItems(recognizedItems)
+
+        // 第三步：自动为每件衣物生成白底图
+        await autoGenerateBg(recognizedItems)
       } else {
         Taro.showToast({ title: '未识别到衣物', icon: 'none' })
       }
@@ -133,6 +144,33 @@ export default function CameraPage() {
     }
   }
 
+  const autoGenerateBg = async (recognizedItems: RecognizedItem[]) => {
+    setGeneratingBg(true)
+    try {
+      for (let i = 0; i < recognizedItems.length; i++) {
+        const item = recognizedItems[i]
+        if (!item.image_url || !item.image_url.startsWith('http')) continue
+        const res: any = await Network.request({
+          url: '/api/clothes/product-image',
+          method: 'POST',
+          data: {
+            description: item.style_tags?.join(',') + ' ' + item.name,
+            category: item.category,
+            name: item.name,
+          },
+        })
+        const resData = res.data as any
+        if (resData?.code === 200 && resData?.data?.url) {
+          setItems(prev => prev.map((prevItem, idx) => idx === i ? { ...prevItem, image_url: resData.data.url } : prevItem))
+        }
+      }
+    } catch (err) {
+      console.error('自动生成白底图失败:', err)
+    } finally {
+      setGeneratingBg(false)
+    }
+  }
+
   const handleRetake = () => {
     setPhotoUrl('')
     setItems([])
@@ -141,35 +179,6 @@ export default function CameraPage() {
 
   const toggleExpand = (index: number) => {
     setItems(prev => prev.map((item, i) => i === index ? { ...item, expanded: !item.expanded } : item))
-  }
-
-  const handleGenerateBg = async () => {
-    if (items.length === 0) return
-    setGeneratingBg(true)
-    try {
-      for (let i = 0; i < items.length; i++) {
-        if (!items[i].image_url || !items[i].image_url.startsWith('http')) continue
-        const res: any = await Network.request({
-          url: '/api/clothes/product-image',
-          method: 'POST',
-          data: {
-            description: items[i].style_tags?.join(',') + ' ' + items[i].name,
-            category: items[i].category,
-            name: items[i].name,
-          },
-        })
-        const resData = res.data as any
-        if (resData?.code === 200 && resData?.data?.url) {
-          setItems(prev => prev.map((item, idx) => idx === i ? { ...item, image_url: resData.data.url } : item))
-        }
-      }
-      Taro.showToast({ title: '白底图已生成', icon: 'success' })
-    } catch (err) {
-      console.error('生成白底图失败:', err)
-      Taro.showToast({ title: '生成失败', icon: 'none' })
-    } finally {
-      setGeneratingBg(false)
-    }
   }
 
   const handleSave = async () => {
@@ -220,7 +229,7 @@ export default function CameraPage() {
         <Text className="subtitle-uppercase">ADD ITEM</Text>
       </View>
 
-      <ScrollView scrollY style={{ height: 'calc(100vh - 48px - 72px)' }}>
+      <ScrollView scrollY style={{ height: items.length > 0 ? 'calc(100vh - 48px - 72px)' : 'calc(100vh - 48px)' }}>
         {/* 取景框/预览区 - Instagram风格1:1正方形 */}
         <View className="px-4 pt-4">
           <View className="viewfinder" style={{ paddingBottom: '100%' }}>
@@ -288,99 +297,77 @@ export default function CameraPage() {
           )}
         </View>
 
-        {/* AI识别结果区 */}
+        {/* 白底图生成中提示 */}
+        {generatingBg && (
+          <View className="flex flex-row items-center justify-center px-4 py-3 mt-2" style={{ gap: '8px' }}>
+            <View className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+            <Text className="block text-xs text-gray-500">正在生成电商白底图...</Text>
+          </View>
+        )}
+
+        {/* 识别结果列表 */}
         {items.length > 0 && (
-          <View className="px-4 mt-6">
-            <View className="flex flex-row items-baseline mb-3" style={{ gap: '8px' }}>
-              <Text className="inv-qty">{items.length}</Text>
-              <Text className="subtitle-uppercase">识别结果</Text>
-            </View>
-
-            {items.map((item, index) => (
-              <View key={index} className="inv-card mb-3">
-                {/* 摘要行 */}
-                <View
-                  className="flex flex-row p-3"
-                  style={{ gap: '12px' }}
-                  onClick={() => toggleExpand(index)}
-                >
-                  {/* 左侧1:1商品图 */}
-                  <View className="flex-shrink-0 border border-black overflow-hidden bg-white" style={{ width: '80px', height: '80px' }}>
-                    <Image src={item.image_url} mode="aspectFill" style={{ width: '100%', height: '100%' }} />
-                  </View>
-                  {/* 右侧信息清单 */}
-                  <View className="flex-1 min-w-0 flex flex-col justify-between py-1">
-                    <View>
-                      <Text className="subtitle-uppercase block" style={{ fontSize: '9px' }}>
-                        {CATEGORY_SKU_MAP[item.category] || 'ITM'}
-                      </Text>
-                      <Text className="block text-sm font-bold mt-1" style={{ lineHeight: '1.3' }}>{item.name}</Text>
+          <View className="px-4 mt-4 pb-24">
+            <Text className="block title-heavy text-sm mb-3">
+              识别到 {items.length} 件衣物
+            </Text>
+            <View className="flex flex-col" style={{ gap: '8px' }}>
+              {items.map((item, index) => (
+                <View key={index} className="bg-white border border-black rounded-sm overflow-hidden">
+                  <View
+                    className="flex flex-row items-center p-3"
+                    style={{ gap: '12px' }}
+                    onClick={() => toggleExpand(index)}
+                  >
+                    {/* 缩略图 - aspectFit 完整展示不裁切 */}
+                    <View className="w-16 h-16 flex-shrink-0 bg-gray-50 rounded-sm overflow-hidden border border-gray-200">
+                      <Image
+                        src={item.image_url}
+                        mode="aspectFit"
+                        className="w-full h-full"
+                      />
                     </View>
-                    <View className="flex flex-wrap mt-2" style={{ gap: '4px' }}>
-                      {item.color_tags.map((tag, i) => (
-                        <Text key={i} className="pill-tag">{tag}</Text>
-                      ))}
-                      {item.season_tags.map((tag, i) => (
-                        <Text key={`s${i}`} className="pill-tag">{tag}</Text>
-                      ))}
-                      {item.style_tags.map((tag, i) => (
-                        <Text key={`y${i}`} className="pill-tag">{tag}</Text>
-                      ))}
+                    {/* 信息 */}
+                    <View className="flex-1 min-w-0">
+                      <Text className="block text-sm font-semibold truncate">{item.name}</Text>
+                      <Text className="block text-xs text-gray-500 mt-1">{CATEGORY_LABEL_MAP[item.category] || item.category}</Text>
+                      <View className="flex flex-row flex-wrap mt-1" style={{ gap: '4px' }}>
+                        {item.color_tags.map((tag, ti) => (
+                          <View key={ti} className="px-1 py-0 border border-gray-300 rounded-sm">
+                            <Text className="text-xs text-gray-600">{tag}</Text>
+                          </View>
+                        ))}
+                      </View>
                     </View>
-                    <Text className="sku-text block mt-1">SKU: {item.sku}</Text>
+                    {/* 展开箭头 */}
+                    {item.expanded ? <ChevronUp size={14} color="#999" /> : <ChevronDown size={14} color="#999" />}
                   </View>
-                  {/* 展开箭头 */}
-                  <View className="flex items-center">
-                    <ChevronDown
-                      size={16}
-                      color="#737373"
-                      style={{ transform: item.expanded ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}
-                    />
-                  </View>
+                  {/* 展开详情 */}
+                  {item.expanded && (
+                    <View className="px-3 pb-3 border-t border-gray-100 pt-2">
+                      <View className="flex flex-row flex-wrap" style={{ gap: '6px' }}>
+                        {item.season_tags.map((tag, ti) => (
+                          <View key={ti} className="px-2 py-0 bg-gray-100 rounded-sm">
+                            <Text className="text-xs text-gray-700">{tag}</Text>
+                          </View>
+                        ))}
+                        {item.style_tags.map((tag, ti) => (
+                          <View key={ti} className="px-2 py-0 bg-gray-100 rounded-sm">
+                            <Text className="text-xs text-gray-700">{tag}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      <Text className="block text-xs text-gray-400 mt-2">{item.sku}</Text>
+                    </View>
+                  )}
                 </View>
-
-                {/* 展开编辑区 */}
-                {item.expanded && (
-                  <View className="border-t border-black border-opacity-10 p-3" style={{ gap: '10px', display: 'flex', flexDirection: 'column' }}>
-                    <View className="flex flex-row items-center" style={{ gap: '8px' }}>
-                      <Text className="text-xs font-medium text-gray-400" style={{ width: '48px' }}>品类</Text>
-                      <View className="flex-1 bg-gray-50 rounded px-3 py-2">
-                        <Text className="block text-xs">{CATEGORY_LABEL_MAP[item.category] || item.category}</Text>
-                      </View>
-                    </View>
-                    <View className="flex flex-row items-center" style={{ gap: '8px' }}>
-                      <Text className="text-xs font-medium text-gray-400" style={{ width: '48px' }}>名称</Text>
-                      <View className="flex-1 bg-gray-50 rounded px-3 py-2">
-                        <Text className="block text-xs">{item.name}</Text>
-                      </View>
-                    </View>
-                    <View className="flex flex-row items-center" style={{ gap: '8px' }}>
-                      <Text className="text-xs font-medium text-gray-400" style={{ width: '48px' }}>颜色</Text>
-                      <View className="flex-1 bg-gray-50 rounded px-3 py-2">
-                        <Text className="block text-xs">{item.color_tags.join('、')}</Text>
-                      </View>
-                    </View>
-                    <View className="flex flex-row items-center" style={{ gap: '8px' }}>
-                      <Text className="text-xs font-medium text-gray-400" style={{ width: '48px' }}>季节</Text>
-                      <View className="flex-1 bg-gray-50 rounded px-3 py-2">
-                        <Text className="block text-xs">{item.season_tags.join('、')}</Text>
-                      </View>
-                    </View>
-                    <View className="flex flex-row items-center" style={{ gap: '8px' }}>
-                      <Text className="text-xs font-medium text-gray-400" style={{ width: '48px' }}>风格</Text>
-                      <View className="flex-1 bg-gray-50 rounded px-3 py-2">
-                        <Text className="block text-xs">{item.style_tags.join('、')}</Text>
-                      </View>
-                    </View>
-                  </View>
-                )}
-              </View>
-            ))}
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>
 
-      {/* 底部操作栏 */}
+      {/* 底部操作栏 - 仅保存按钮 */}
       {items.length > 0 && (
         <View
           style={{
@@ -393,11 +380,10 @@ export default function CameraPage() {
             <Button
               variant="outline"
               className="w-full h-11 border-black rounded-sm text-sm font-semibold"
-              onClick={handleGenerateBg}
-              disabled={generatingBg}
+              onClick={handleRetake}
             >
-              <ImageMinus size={16} color="#000" className="mr-1" />
-              <Text className="text-sm font-semibold">{generatingBg ? '生成中...' : '生成白底图'}</Text>
+              <X size={16} color="#000" className="mr-1" />
+              <Text className="text-sm font-semibold">重拍</Text>
             </Button>
           </View>
           <View style={{ flex: 1 }}>
