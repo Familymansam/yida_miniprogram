@@ -125,21 +125,7 @@ export default function IndexPage() {
         </View>
       </ScrollView>
 
-      {/* 右下角浮动添加按钮 */}
-      <View
-        className="rounded-full border border-black bg-background flex items-center justify-center"
-        style={{
-          position: 'fixed',
-          bottom: 68,
-          right: 16,
-          width: '48px',
-          height: '48px',
-          zIndex: 50,
-        }}
-        onClick={handleGoCamera}
-      >
-        <Plus size={20} color="#000" />
-      </View>
+
     </View>
   )
 }
