@@ -221,55 +221,68 @@ export default function CameraPage() {
       </View>
 
       <ScrollView scrollY style={{ height: 'calc(100vh - 48px - 72px)' }}>
-        {/* 取景框/预览区 - 4:3手机比例，撑满宽度 */}
-        <View className="pt-4">
-          <View className="overflow-hidden relative" style={{ backgroundColor: '#F5F5F5', paddingBottom: '100%' }}>
+        {/* 取景框/预览区 - Instagram风格1:1正方形 */}
+        <View className="px-4 pt-4">
+          <View className="viewfinder" style={{ paddingBottom: '100%' }}>
             <View className="absolute inset-0">
-            {photoUrl ? (
-              <>
-                <Image src={photoUrl} mode="aspectFill" className="w-full h-full" />
-                {/* 重拍按钮 */}
-                <View
-                  className="absolute top-3 right-3 w-8 h-8 bg-white border border-black flex items-center justify-center"
-                  onClick={handleRetake}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-                >
-                  <X size={14} color="#000" />
-                </View>
-              </>
-            ) : (
-              <View className="w-full h-full flex flex-col items-center justify-center" style={{ gap: '12px' }}>
-                <Camera size={40} color="#999" />
-                <Text className="block text-sm text-gray-400 blink-hint">对准衣物拍照或从相册选择</Text>
-              </View>
-            )}
+              {/* 四角对焦框 */}
+              {!photoUrl && (
+                <>
+                  <View className="viewfinder-corner tl" />
+                  <View className="viewfinder-corner tr" />
+                  <View className="viewfinder-corner bl" />
+                  <View className="viewfinder-corner br" />
+                </>
+              )}
 
-            {/* 识别中遮罩 */}
-            {recognizing && (
-              <View className="absolute inset-0 flex flex-col items-center justify-center" style={{ gap: '8px', backgroundColor: 'rgba(255,255,255,0.8)' }}>
-                <View className="w-6 h-6 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                <Text className="block text-xs font-medium tracking-wide">AI 识别中...</Text>
-              </View>
-            )}
-            </View>{/* end absolute inset-0 */}
+              {photoUrl ? (
+                <>
+                  <Image src={photoUrl} mode="aspectFill" className="w-full h-full" />
+                  {/* 重拍按钮 */}
+                  <View
+                    className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center"
+                    onClick={handleRetake}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.4)', borderRadius: '50%' }}
+                  >
+                    <X size={14} color="#fff" />
+                  </View>
+                </>
+              ) : (
+                <View className="w-full h-full flex flex-col items-center justify-center" style={{ gap: '12px' }}>
+                  <Camera size={40} color="rgba(255,255,255,0.5)" />
+                  <Text className="block text-sm blink-hint" style={{ color: 'rgba(255,255,255,0.5)' }}>对准衣物拍照或从相册选择</Text>
+                </View>
+              )}
+
+              {/* 识别中遮罩 */}
+              {recognizing && (
+                <View className="absolute inset-0 flex flex-col items-center justify-center" style={{ gap: '8px', backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: '16px' }}>
+                  <View className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <Text className="block text-xs font-medium tracking-wide text-white">AI 识别中...</Text>
+                </View>
+              )}
+            </View>
           </View>
 
-          {/* 拍照 & 相册按钮 */}
+          {/* 拍照 & 相册按钮 - Instagram风格 */}
           {!photoUrl && (
-            <View className="flex flex-row items-center justify-center mt-5" style={{ gap: '32px' }}>
+            <View className="flex flex-row items-center justify-center mt-5" style={{ gap: '40px' }}>
+              {/* 相册入口 */}
               <View
-                className="w-14 h-14 border-2 border-black rounded-full flex items-center justify-center"
-                onClick={handleTakePhoto}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-              >
-                <Camera size={22} color="#000" />
-              </View>
-              <View
-                className="w-14 h-14 border border-black rounded-full flex items-center justify-center"
+                className="w-11 h-11 border border-gray-300 rounded-xl overflow-hidden flex items-center justify-center"
                 onClick={handleChooseFromAlbum}
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f5f5f5' }}
               >
-                <ImagePlus size={22} color="#000" />
+                <ImagePlus size={20} color="#000" />
+              </View>
+              {/* 快门按钮 */}
+              <View className="shutter-btn" onClick={handleTakePhoto} />
+              {/* 翻转相机占位 */}
+              <View
+                className="w-11 h-11 border border-gray-300 rounded-xl flex items-center justify-center"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f5f5f5' }}
+              >
+                <Camera size={20} color="#000" />
               </View>
             </View>
           )}
