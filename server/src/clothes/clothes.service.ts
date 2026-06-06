@@ -334,8 +334,8 @@ export class ClothesService {
   ): Promise<{ url: string; key: string }> {
     const categoryLabel = CATEGORY_LABELS[category] || '衣物';
     const clothingDesc = description || `${name || categoryLabel}`;
-    // 关键：生成电商正视图白底商品图，单件产品，不包含其他物品
-    const prompt = `Professional e-commerce product photography, front view of a single ${clothingDesc}, the garment standing upright facing the camera as if on an invisible hanger or mannequin, pure white background (#FFFFFF), centered composition filling the frame, professional studio soft lighting, no shadows on background, fabric texture clearly visible, all design details (collar, buttons, pockets, seams, patterns) fully visible from the front, no other clothing items or accessories, no person wearing it, no mannequin visible, no body parts, just this single garment piece perfectly displayed from the front, high-end fashion catalog photo, clean minimal aesthetic, the garment must fill the entire frame edge-to-edge vertically and horizontally as much as possible, no text, no watermark, no logo, no props`;
+    // 关键：生成电商正视图微灰底商品图，单件产品，不超边缘，不包含其他物品
+    const prompt = `Professional e-commerce product photography, strictly front view of exactly ONE single ${clothingDesc}, the garment displayed flat and centered as a product showcase photo, the garment must be fully contained within the image boundaries with clear margins, NOTHING cropped or cut off, slight light gray background (#F5F5F5), NOT pure white, professional studio soft even lighting, no shadows, no wrinkles, fabric texture clearly visible, all design details (collar, buttons, pockets, seams, patterns, labels) fully visible from the front, the garment hangs naturally as if on an invisible hanger, absolutely no other clothing items, no accessories, no person wearing it, no mannequin visible, no body parts, no hands, exactly one single garment piece only, the garment must NOT exceed or touch the image edges, must have breathing space around all sides, high-end fashion catalog product photo, clean minimal aesthetic, no text, no watermark, no logo, no props, no background objects`;
 
     console.log('生成白底图 - prompt:', prompt);
 
