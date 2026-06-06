@@ -500,10 +500,10 @@ export default function WardrobePage() {
                   style={{ width: 'calc(50% - 4px)' }}
                 >
                   {/* 1:1 缩略图 */}
-                  <View className="relative w-full" style={{ paddingBottom: '100%', backgroundColor: '#F5F5F5' }}>
+                  <View className="relative w-full" style={{ paddingBottom: '100%', backgroundColor: '#FAFAFA' }}>
                     <Image
                       src={item.image_url}
-                      mode="aspectFit"
+                      mode="aspectFill"
                       className="absolute top-0 left-0 w-full h-full"
                     />
                     {/* 右上角删除 */}
@@ -699,8 +699,8 @@ export default function WardrobePage() {
                         className="flex flex-row items-center p-3"
                         style={{ gap: '12px' }}
                       >
-                        {/* 缩略图 - aspectFit */}
-                        <View className="w-16 h-16 flex-shrink-0 rounded-sm overflow-hidden" style={{ backgroundColor: '#F5F5F5', border: '1px solid #e5e5e5' }}>
+                        {/* 缩略图 - aspectFill */}
+                        <View className="w-16 h-16 flex-shrink-0 rounded-sm overflow-hidden" style={{ backgroundColor: '#FAFAFA', border: '1px solid #e5e5e5' }}>
                           {item.bgGenerating ? (
                             <View className="w-full h-full flex items-center justify-center">
                               <View className="w-5 h-5 border-2 border-black border-t-transparent rounded-full animate-spin" />
@@ -708,7 +708,7 @@ export default function WardrobePage() {
                           ) : (
                             <Image
                               src={item.image_url}
-                              mode="aspectFit"
+                              mode="aspectFill"
                               className="w-full h-full"
                             />
                           )}
