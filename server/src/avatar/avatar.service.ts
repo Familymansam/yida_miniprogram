@@ -29,8 +29,6 @@ const ACTION_PROMPTS: Record<string, string> = {
 @Injectable()
 export class AvatarService {
   private storage: S3Storage;
-  private imgClient: ImageGenerationClient;
-  private vidClient: VideoGenerationClient;
 
   constructor() {
     this.storage = new S3Storage({
@@ -40,8 +38,6 @@ export class AvatarService {
       bucketName: process.env.COZE_BUCKET_NAME,
       region: 'cn-beijing',
     });
-    this.imgClient = new ImageGenerationClient(new Config());
-    this.vidClient = new VideoGenerationClient(new Config());
   }
 
   async createAvatar(req: any, file: Express.Multer.File) {
@@ -49,7 +45,7 @@ export class AvatarService {
     const userId = headers.userId || headers['x-user-id'] || req.headers['x-user-id'];
     if (!userId) throw new Error('用户ID不存在');
 
-    // Step 1: Upload user's photo
+    // Step 1: Upload user's photo to TOS
     const buffer = file.buffer;
     const uploadFileName = `avatar/original_${Date.now()}_${userId}.jpg`;
     const uploadKey = await this.storage.uploadFile({
@@ -58,16 +54,29 @@ export class AvatarService {
       contentType: file.mimetype || 'image/jpeg',
     });
     const originalUrl = await this.storage.generatePresignedUrl({ key: uploadKey, expireTime: 86400 * 30 });
-    console.log('用户照片上传成功:', originalUrl);
+    console.log('[Avatar] 用户照片上传成功:', originalUrl);
 
-    // Step 2: Generate avatar image with user's photo as reference
-    console.log('开始生成虚拟形象图...');
-    const generatedUrl = await this.imgClient.generate({
+    // Step 2: Generate avatar image using ImageGenerationClient
+    console.log('[Avatar] 开始生成虚拟形象图...');
+    const config = new Config();
+    const customHeaders = headers || {};
+    const imgClient = new ImageGenerationClient(config, customHeaders);
+
+    const response = await imgClient.generate({
       prompt: AVATAR_PROMPT,
       image: [originalUrl],
-      model: 'doubao-seedream-4-5-251128',
+      size: '2K',
+      watermark: false,
     });
-    console.log('虚拟形象图生成成功:', generatedUrl);
+
+    const helper = imgClient.getResponseHelper(response);
+    if (!helper.success || !helper.imageUrls?.[0]) {
+      console.error('[Avatar] 虚拟形象图生成失败:', helper.errorMessages);
+      throw new Error(`虚拟形象图生成失败: ${helper.errorMessages?.join(', ') || '未知错误'}`);
+    }
+
+    const generatedUrl = helper.imageUrls[0];
+    console.log('[Avatar] 虚拟形象图生成成功 - URL:', generatedUrl);
 
     // Step 3: Download and re-upload avatar image to our TOS
     const imageResponse = await axios.get(generatedUrl, { responseType: 'arraybuffer' });
@@ -79,12 +88,12 @@ export class AvatarService {
       contentType: 'image/png',
     });
     const avatarImageUrl = await this.storage.generatePresignedUrl({ key: avatarKey, expireTime: 86400 * 365 });
-    console.log('虚拟形象图上传成功:', avatarImageUrl);
+    console.log('[Avatar] 虚拟形象图上传成功:', avatarImageUrl);
 
     // Step 4: Generate idle animation video using avatar image as first frame
-    console.log('开始生成待机动画视频...');
-    const videoUrl = await this.generateActionVideo(avatarImageUrl, 'idle');
-    console.log('待机动画视频生成成功:', videoUrl);
+    console.log('[Avatar] 开始生成待机动画视频...');
+    const videoUrl = await this.generateActionVideo(avatarImageUrl, 'idle', customHeaders);
+    console.log('[Avatar] 待机动画视频生成成功:', videoUrl);
 
     // Step 5: Save to database
     const supabase = getSupabaseClient();
@@ -116,8 +125,9 @@ export class AvatarService {
     const { data: user } = await supabase.from('users').select('avatar_image_url').eq('id', userId).single();
     if (!user?.avatar_image_url) throw new Error('请先创建虚拟形象');
 
-    console.log('切换动作:', action);
-    const videoUrl = await this.generateActionVideo(user.avatar_image_url, action);
+    console.log('[Avatar] 切换动作:', action);
+    const customHeaders = headers || {};
+    const videoUrl = await this.generateActionVideo(user.avatar_image_url, action, customHeaders);
 
     await supabase
       .from('users')
@@ -133,10 +143,14 @@ export class AvatarService {
     };
   }
 
-  private async generateActionVideo(avatarImageUrl: string, action: string): Promise<string> {
+  private async generateActionVideo(avatarImageUrl: string, action: string, customHeaders: any): Promise<string> {
     const prompt = ACTION_PROMPTS[action] || ACTION_PROMPTS.idle;
+    const config = new Config();
+    const vidClient = new VideoGenerationClient(config, customHeaders);
 
-    const result = await this.vidClient.videoGeneration(
+    console.log(`[Avatar] 生成动作视频[${action}]...`);
+
+    const result = await vidClient.videoGeneration(
       [{ type: 'image_url', image_url: { url: avatarImageUrl } }],
       {
         prompt,
@@ -148,8 +162,27 @@ export class AvatarService {
       }
     );
 
-    // Download and re-upload video to our TOS
-    const videoResponse = await axios.get(result, { responseType: 'arraybuffer' });
+    // Extract video URL from result
+    let videoUrl: string;
+    if (typeof result === 'string') {
+      videoUrl = result;
+    } else if (result?.data?.video_url) {
+      videoUrl = result.data.video_url;
+    } else if (result?.video_url) {
+      videoUrl = result.video_url;
+    } else if (result?.data?.url) {
+      videoUrl = result.data.url;
+    } else if (result?.url) {
+      videoUrl = result.url;
+    } else {
+      console.error('[Avatar] 视频生成结果格式异常:', JSON.stringify(result).substring(0, 500));
+      throw new Error('视频生成结果格式异常');
+    }
+
+    console.log(`[Avatar] 动作视频[${action}]生成成功:`, videoUrl);
+
+    // Download and re-upload video to our TOS for persistent storage
+    const videoResponse = await axios.get(videoUrl, { responseType: 'arraybuffer', timeout: 60000 });
     const videoBuffer = Buffer.from(videoResponse.data);
     const videoFileName = `avatar/video_${action}_${Date.now()}.mp4`;
     const videoKey = await this.storage.uploadFile({
@@ -157,9 +190,9 @@ export class AvatarService {
       fileName: videoFileName,
       contentType: 'video/mp4',
     });
-    const videoUrl = await this.storage.generatePresignedUrl({ key: videoKey, expireTime: 86400 * 365 });
-    console.log(`动作视频[${action}]上传成功:`, videoUrl);
-    return videoUrl;
+    const persistentUrl = await this.storage.generatePresignedUrl({ key: videoKey, expireTime: 86400 * 365 });
+    console.log(`[Avatar] 动作视频[${action}]上传成功:`, persistentUrl);
+    return persistentUrl;
   }
 
   async getAvatar(req: any) {
