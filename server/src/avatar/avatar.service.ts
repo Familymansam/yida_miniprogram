@@ -40,47 +40,84 @@ export class AvatarService {
     });
   }
 
+  /** Upload buffer to TOS, return presigned URL */
+  private async uploadBuffer(
+    buffer: Buffer,
+    fileName: string,
+    contentType: string,
+  ): Promise<string> {
+    const key = await this.storage.uploadFile({
+      fileContent: buffer,
+      fileName,
+      contentType,
+    });
+    const url = await this.storage.generatePresignedUrl({
+      key,
+      expireTime: 86400 * 30,
+    });
+    return url;
+  }
+
+  /** Download from URL and upload to TOS, return presigned URL */
+  private async downloadAndUpload(
+    sourceUrl: string,
+    fileName: string,
+    contentType: string,
+  ): Promise<string> {
+    const response = await fetch(sourceUrl);
+    const arrayBuffer = await response.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    return this.uploadBuffer(buffer, fileName, contentType);
+  }
+
   async createAvatar(userId: string, file: Express.Multer.File) {
     if (!userId) throw new Error('用户ID不存在');
 
     // Step 1: Upload user's photo to TOS
-    const buffer = file.buffer;
-    const contentType = file.mimetype || 'image/jpeg';
-    const ext = contentType.split('/')[1] || 'jpg';
-    const uploadResult = await this.storage.uploadFromBuffer({
-      buffer,
-      key: `avatars/user_photos/${userId}_${Date.now()}.${ext}`,
-      contentType,
-    });
-    const userPhotoUrl = uploadResult.url || uploadResult;
+    const userPhotoUrl = await this.uploadBuffer(
+      file.buffer,
+      `avatars/user_photos/${userId}_${Date.now()}.jpg`,
+      file.mimetype || 'image/jpeg',
+    );
+    console.log('[Avatar] 用户照片上传完成:', userPhotoUrl);
 
     // Step 2: Generate avatar image with cartoon head + real body
     const imgClient = new ImageGenerationClient(new Config());
     const avatarPrompt = `${AVATAR_PROMPT_PREFIX}\n\nUse this reference photo for the character's face and appearance: ${userPhotoUrl}`;
+    console.log('[Avatar] 开始生成虚拟形象图片...');
     const imgResult = await imgClient.generate({ prompt: avatarPrompt, size: '16:9' });
-    const avatarImageUrl = imgClient.getResponseHelper(imgResult);
+    const imgHelper = imgClient.getResponseHelper(imgResult);
+    if (!imgHelper.success || !imgHelper.imageUrls?.[0]) {
+      console.error('[Avatar] 形象图片生成失败:', imgHelper.errorMessages);
+      throw new Error(`形象图片生成失败: ${imgHelper.errorMessages?.join(', ') || '未知错误'}`);
+    }
+    const avatarImageUrl = imgHelper.imageUrls[0];
+    console.log('[Avatar] 形象图片生成完成:', avatarImageUrl);
 
-    // Step 3: Upload avatar image to TOS
-    const avatarUploadResult = await this.storage.uploadFromUrl({
-      url: avatarImageUrl,
-      key: `avatars/static/${userId}_${Date.now()}.png`,
-      contentType: 'image/png',
-    });
-    const avatarImageKey = avatarUploadResult.url || avatarUploadResult;
+    // Step 3: Download avatar image and upload to TOS
+    const finalImageUrl = await this.downloadAndUpload(
+      avatarImageUrl,
+      `avatars/static/${userId}_${Date.now()}.png`,
+      'image/png',
+    );
+    console.log('[Avatar] 形象图片上传TOS完成:', finalImageUrl);
 
     // Step 4: Generate idle animation video using the avatar image as first frame
     const vidClient = new VideoGenerationClient(new Config());
     const idlePrompt = ACTION_PROMPTS['idle'];
+    console.log('[Avatar] 开始生成待机视频...');
     const videoResult = await vidClient.videoGeneration(
       [
-        { type: 'image_url', image_url: { url: avatarImageKey } },
+        { type: 'image_url', image_url: { url: finalImageUrl } },
         { type: 'text', text: idlePrompt },
       ],
       { model: 'doubao-seedance-1-5-pro-251215', ratio: '16:9' }
     );
 
-    let videoUrl: string;
     const videoResponse = await videoResult;
+    console.log('[Avatar] 视频生成原始响应:', JSON.stringify(videoResponse).substring(0, 300));
+
+    let videoUrl: string;
     if (typeof videoResponse === 'string') {
       videoUrl = videoResponse;
     } else if (videoResponse?.videoUrl) {
@@ -99,26 +136,27 @@ export class AvatarService {
       console.error('[Avatar] 视频生成结果格式异常:', JSON.stringify(videoResponse).substring(0, 500));
       throw new Error('视频生成结果格式异常');
     }
+    console.log('[Avatar] 视频生成完成:', videoUrl);
 
-    // Step 5: Upload video to TOS
-    const videoUploadResult = await this.storage.uploadFromUrl({
-      url: videoUrl,
-      key: `avatars/videos/${userId}_${Date.now()}.mp4`,
-      contentType: 'video/mp4',
-    });
-    const finalVideoUrl = videoUploadResult.url || videoUploadResult;
+    // Step 5: Download video and upload to TOS
+    const finalVideoUrl = await this.downloadAndUpload(
+      videoUrl,
+      `avatars/videos/${userId}_${Date.now()}.mp4`,
+      'video/mp4',
+    );
+    console.log('[Avatar] 视频上传TOS完成:', finalVideoUrl);
 
     // Step 6: Save to database
     await getSupabaseClient()
       .from('users')
       .update({
-        avatar_image_url: avatarImageKey,
+        avatar_image_url: finalImageUrl,
         avatar_video_url: finalVideoUrl,
         avatar_action: 'idle',
       })
       .eq('id', userId);
 
-    return { avatar_image_url: avatarImageKey, avatar_video_url: finalVideoUrl, action: 'idle' };
+    return { avatar_image_url: finalImageUrl, avatar_video_url: finalVideoUrl, action: 'idle' };
   }
 
   async switchAction(userId: string, action: string) {
@@ -143,6 +181,7 @@ export class AvatarService {
     // Generate new video with the action
     const vidClient = new VideoGenerationClient(new Config());
     const actionPrompt = ACTION_PROMPTS[action];
+    console.log(`[Avatar] 开始生成动作视频[${action}]...`);
     const videoResult = await vidClient.videoGeneration(
       [
         { type: 'image_url', image_url: { url: user.avatar_image_url } },
@@ -151,8 +190,10 @@ export class AvatarService {
       { model: 'doubao-seedance-1-5-pro-251215', ratio: '16:9' }
     );
 
-    let videoUrl: string;
     const videoResponse = await videoResult;
+    console.log(`[Avatar] 动作视频[${action}]原始响应:`, JSON.stringify(videoResponse).substring(0, 300));
+
+    let videoUrl: string;
     if (typeof videoResponse === 'string') {
       videoUrl = videoResponse;
     } else if (videoResponse?.videoUrl) {
@@ -172,13 +213,13 @@ export class AvatarService {
       throw new Error('视频生成结果格式异常');
     }
 
-    // Upload to TOS
-    const videoUploadResult = await this.storage.uploadFromUrl({
-      url: videoUrl,
-      key: `avatars/videos/${userId}_${action}_${Date.now()}.mp4`,
-      contentType: 'video/mp4',
-    });
-    const finalVideoUrl = videoUploadResult.url || videoUploadResult;
+    // Download and upload to TOS
+    const finalVideoUrl = await this.downloadAndUpload(
+      videoUrl,
+      `avatars/videos/${userId}_${action}_${Date.now()}.mp4`,
+      'video/mp4',
+    );
+    console.log(`[Avatar] 动作视频[${action}]上传TOS完成:`, finalVideoUrl);
 
     // Update database
     await getSupabaseClient()
