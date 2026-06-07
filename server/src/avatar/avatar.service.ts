@@ -32,10 +32,10 @@ CRITICAL RULES - FOLLOW EXACTLY:
 IMPORTANT: Only the FACE is cartoon-styled. Everything else (body, skin, clothing, hair texture) is photorealistic.`;
 
 const ACTION_PROMPTS: Record<string, string> = {
-  idle: 'The person is standing naturally on a pure white background, gently smiling, with subtle natural breathing motion and a very slight body sway. The body and clothing remain photorealistic, only the face is cartoon-styled. Clean, minimal idle animation.',
-  sleeping: 'The person is sitting in a real photorealistic armchair (fabric texture, real wood or metal frame) on a pure white background, eyes closed, head tilted slightly to one side, breathing slowly and rhythmically. A real cozy blanket draped over the lap. The armchair and blanket must be photorealistic objects, not cartoon. Peaceful sleeping animation.',
-  reading: 'The person is sitting in a real photorealistic armchair on a pure white background, holding a real photorealistic open book with both hands, eyes focused on the pages. Occasionally turning a page, slight head tilt. The armchair and book must be photorealistic objects. Cozy reading animation.',
-  yoga: 'The person is doing a tree pose (Vrksasana) on a pure white background - standing on one leg with the other foot placed on the inner thigh, arms raised above the head in a prayer position. Slow, graceful balance animation. No props needed.',
+  idle: 'The person is standing naturally on a pure white background, gently smiling, with subtle natural breathing motion and a very slight body sway. No props. The body and clothing remain photorealistic, only the face is cartoon-styled. Clean, minimal idle animation.',
+  sleeping: 'The person is sleeping peacefully on a pure white background. A real photorealistic bed or sofa is visible beneath them, with a real photorealistic pillow and a cozy blanket. The furniture and bedding must be real photographic objects, not cartoon. The person has eyes closed, breathing slowly and rhythmically. Peaceful sleeping animation.',
+  reading: 'The person is sitting in a real photorealistic armchair on a pure white background, holding a real photorealistic open book with both hands, eyes focused on the pages. Occasionally turning a page, slight head tilt. The armchair and book must be real photographic objects, not cartoon. Cozy reading animation.',
+  yoga: 'The person is doing a yoga pose on a pure white background. A real photorealistic yoga mat (purple or dark blue, with realistic rubber texture) is visible on the floor beneath them. The person is doing a tree pose (Vrksasana) - standing on one leg with the other foot placed on the inner thigh, arms raised above the head in a prayer position. The yoga mat must be a real photographic object, not cartoon. Slow, graceful balance animation.',
 };
 
 /** Extract video URL from SDK response, handling various response formats */
