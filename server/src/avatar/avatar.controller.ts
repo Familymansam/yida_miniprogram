@@ -24,7 +24,7 @@ export class AvatarController {
     return { code: 200, msg: '照片上传成功', data: { photo_url: url } };
   }
 
-  /** 根据已上传的照片URL生成虚拟形象（通过 request 调用，超时更长） */
+  /** 根据已上传的照片URL生成虚拟形象静态图片 */
   @Post('create')
   async createAvatar(
     @Headers('x-user-id') userId: string,
@@ -38,21 +38,6 @@ export class AvatarController {
     }
     const result = await this.avatarService.createAvatarFromUrl(userId, body.photo_url);
     return { code: 200, msg: '虚拟形象创建成功', data: result };
-  }
-
-  @Post('action')
-  async switchAction(
-    @Headers('x-user-id') userId: string,
-    @Body() body: { action: string }
-  ) {
-    if (!userId) {
-      return { code: 401, msg: '请先登录', data: null };
-    }
-    if (!body.action) {
-      return { code: 400, msg: '请指定动作类型', data: null };
-    }
-    const result = await this.avatarService.switchAction(userId, body.action);
-    return { code: 200, msg: '动作切换成功', data: result };
   }
 
   @Get()

@@ -1,13 +1,13 @@
 // @ts-nocheck
 import { Injectable } from '@nestjs/common';
-import { ImageGenerationClient, VideoGenerationClient, Config, S3Storage } from 'coze-coding-dev-sdk';
+import { ImageGenerationClient, Config, S3Storage } from 'coze-coding-dev-sdk';
 import { getSupabaseClient } from '@/storage/database/supabase-client';
 
 const AVATAR_IMAGE_PROMPT = `Create a full-body portrait of a person based on the reference photo.
 
 CRITICAL RULES - FOLLOW EXACTLY:
 
-1. BACKGROUND: Pure white background (#FFFFFF), like a professional product photo. No gradient, no texture, no props, no furniture. Just clean white.
+1. BACKGROUND: Pure white background (#FFFFFF), like a professional product photo. No gradient, no texture. Minimal props only if needed for context (e.g. a yoga mat for yoga pose, a chair for seated pose). Keep props photorealistic, not cartoon.
 
 2. BODY: Completely PHOTOREALISTIC human body. Real skin texture, real muscle tone, real proportions. Real fabric texture on clothing. The body must look like a real photograph.
 
@@ -30,27 +30,6 @@ CRITICAL RULES - FOLLOW EXACTLY:
 7. COMPOSITION: The person should fill about 80% of the frame height. Centered. White space around all edges.
 
 IMPORTANT: Only the FACE is cartoon-styled. Everything else (body, skin, clothing, hair texture) is photorealistic.`;
-
-const ACTION_PROMPTS: Record<string, string> = {
-  idle: 'The person is standing naturally on a pure white background, gently smiling, with subtle natural breathing motion and a very slight body sway. No props. The body and clothing remain photorealistic, only the face is cartoon-styled. Clean, minimal idle animation.',
-  sleeping: 'The person is sleeping peacefully on a pure white background. A real photorealistic bed or sofa is visible beneath them, with a real photorealistic pillow and a cozy blanket. The furniture and bedding must be real photographic objects, not cartoon. The person has eyes closed, breathing slowly and rhythmically. Peaceful sleeping animation.',
-  reading: 'The person is sitting in a real photorealistic armchair on a pure white background, holding a real photorealistic open book with both hands, eyes focused on the pages. Occasionally turning a page, slight head tilt. The armchair and book must be real photographic objects, not cartoon. Cozy reading animation.',
-  yoga: 'The person is doing a yoga pose on a pure white background. A real photorealistic yoga mat (purple or dark blue, with realistic rubber texture) is visible on the floor beneath them. The person is doing a tree pose (Vrksasana) - standing on one leg with the other foot placed on the inner thigh, arms raised above the head in a prayer position. The yoga mat must be a real photographic object, not cartoon. Slow, graceful balance animation.',
-};
-
-/** Extract video URL from SDK response, handling various response formats */
-function extractVideoUrl(videoResponse: unknown): string {
-  if (typeof videoResponse === 'string') return videoResponse;
-  const r = videoResponse as Record<string, unknown>;
-  if (typeof r?.videoUrl === 'string') return r.videoUrl;
-  if (typeof r?.response?.content?.video_url === 'string') return r.response.content.video_url;
-  if (typeof r?.video_url === 'string') return r.video_url;
-  if (typeof r?.data?.video_url === 'string') return r.data.video_url;
-  if (typeof r?.data?.url === 'string') return r.data.url;
-  if (typeof r?.url === 'string') return r.url;
-  console.error('[Avatar] 视频生成结果格式异常:', JSON.stringify(videoResponse).substring(0, 500));
-  throw new Error('视频生成结果格式异常');
-}
 
 @Injectable()
 export class AvatarService {
@@ -88,11 +67,11 @@ export class AvatarService {
     return url;
   }
 
-  /** 根据已上传的照片 URL 生成虚拟形象（通过 request 调用，超时更长） */
+  /** 根据已上传的照片 URL 生成虚拟形象静态图片 */
   async createAvatarFromUrl(userId: string, photoUrl: string) {
     if (!userId) throw new Error('用户ID不存在');
 
-    // Step 1: Generate avatar image
+    // Generate avatar image
     const imgClient = new ImageGenerationClient(new Config());
     const prompt = `${AVATAR_IMAGE_PROMPT}\n\nReference photo: ${photoUrl}`;
     console.log('[Avatar] 开始生成虚拟形象图片...');
@@ -105,7 +84,7 @@ export class AvatarService {
     const avatarImageUrl = imgHelper.imageUrls[0];
     console.log('[Avatar] 形象图片生成完成:', avatarImageUrl);
 
-    // Step 2: Upload avatar image to TOS
+    // Upload avatar image to TOS
     const finalImageUrl = await this.downloadAndUpload(
       avatarImageUrl,
       `avatars/static/${userId}_${Date.now()}.png`,
@@ -113,83 +92,13 @@ export class AvatarService {
     );
     console.log('[Avatar] 形象图片上传TOS完成:', finalImageUrl);
 
-    // Step 3: Generate idle video
-    const vidClient = new VideoGenerationClient(new Config());
-    console.log('[Avatar] 开始生成待机视频...');
-    const videoResult = await vidClient.videoGeneration(
-      [
-        { type: 'image_url', image_url: { url: finalImageUrl } },
-        { type: 'text', text: ACTION_PROMPTS['idle'] },
-      ],
-      { model: 'doubao-seedance-2-0-260128', ratio: '1:1' }
-    );
-    const videoUrl = extractVideoUrl(await videoResult);
-    console.log('[Avatar] 视频生成完成:', videoUrl);
-
-    // Step 4: Upload video to TOS
-    const finalVideoUrl = await this.downloadAndUpload(
-      videoUrl,
-      `avatars/videos/${userId}_idle_${Date.now()}.mp4`,
-      'video/mp4',
-    );
-    console.log('[Avatar] 视频上传TOS完成:', finalVideoUrl);
-
-    // Step 5: Save to database
+    // Save to database
     await getSupabaseClient()
       .from('users')
-      .update({
-        avatar_image_url: finalImageUrl,
-        avatar_video_url: finalVideoUrl,
-        avatar_action: 'idle',
-      })
+      .update({ avatar_image_url: finalImageUrl })
       .eq('id', userId);
 
-    return { avatar_image_url: finalImageUrl, avatar_video_url: finalVideoUrl, action: 'idle' };
-  }
-
-  async switchAction(userId: string, action: string) {
-    if (!userId) throw new Error('用户ID不存在');
-
-    const validActions = ['idle', 'sleeping', 'reading', 'yoga'];
-    if (!validActions.includes(action)) {
-      throw new Error('不支持的动作类型');
-    }
-
-    const { data: user } = await getSupabaseClient()
-      .from('users')
-      .select('avatar_image_url')
-      .eq('id', userId)
-      .single();
-
-    if (!user?.avatar_image_url) {
-      throw new Error('请先创建虚拟形象');
-    }
-
-    const vidClient = new VideoGenerationClient(new Config());
-    console.log(`[Avatar] 开始生成动作视频[${action}]...`);
-    const videoResult = await vidClient.videoGeneration(
-      [
-        { type: 'image_url', image_url: { url: user.avatar_image_url } },
-        { type: 'text', text: ACTION_PROMPTS[action] },
-      ],
-      { model: 'doubao-seedance-2-0-260128', ratio: '1:1' }
-    );
-    const videoUrl = extractVideoUrl(await videoResult);
-    console.log(`[Avatar] 动作视频[${action}]生成完成:`, videoUrl);
-
-    const finalVideoUrl = await this.downloadAndUpload(
-      videoUrl,
-      `avatars/videos/${userId}_${action}_${Date.now()}.mp4`,
-      'video/mp4',
-    );
-    console.log(`[Avatar] 动作视频[${action}]上传TOS完成:`, finalVideoUrl);
-
-    await getSupabaseClient()
-      .from('users')
-      .update({ avatar_video_url: finalVideoUrl, avatar_action: action })
-      .eq('id', userId);
-
-    return { avatar_video_url: finalVideoUrl, action };
+    return { avatar_image_url: finalImageUrl };
   }
 
   async getAvatar(userId: string) {
@@ -197,7 +106,7 @@ export class AvatarService {
 
     const { data, error } = await getSupabaseClient()
       .from('users')
-      .select('avatar_image_url, avatar_video_url, avatar_action')
+      .select('avatar_image_url')
       .eq('id', userId)
       .single();
 
