@@ -148,15 +148,19 @@ STYLE RULES (HIGHEST PRIORITY):
       .eq('id', recordId);
 
     try {
+      // 调试：打印请求参数
+      this.logger.log(`[Seedance] Creating video task ${recordId}, content: ${JSON.stringify(content).substring(0, 200)}`);
+
       // 调用同步 API（SDK 内部会轮询直到完成）
       const response = await this.videoClient.videoGeneration(
         content,
         {
           model: 'doubao-seedance-2-0-260128',
-          resolution: '480p',
+          resolution: '720p',
           duration: 5,
           maxWaitTime: 300,
           watermark: false,
+          generateAudio: false,
         },
       );
 
@@ -193,16 +197,19 @@ STYLE RULES (HIGHEST PRIORITY):
     } catch (err) {
       // 异常
       const errMsg = err?.response?.data?.error_message || err?.response?.data?.message || err?.message || 'Unknown error';
+      const errDetail = err?.response?.data ? JSON.stringify(err.response.data) : '';
+      const errFull = JSON.stringify(err, Object.getOwnPropertyNames(err), 2).substring(0, 500);
       await supabase
         .from('avatar_video_tasks')
         .update({
           status: 'failed',
-          error_message: err.message || 'Unknown error',
+          error_message: `${errMsg} ${errDetail}`,
           updated_at: new Date().toISOString(),
         })
         .eq('id', recordId);
 
-      this.logger.error(`[Seedance] Video task ${recordId} exception: ${errMsg}`);
+      this.logger.error(`[Seedance] Video task ${recordId} exception: ${errMsg} ${errDetail}`);
+      this.logger.error(`[Seedance] Full error: ${errFull}`);
     }
   }
 
