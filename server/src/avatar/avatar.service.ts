@@ -79,11 +79,15 @@ export class AvatarService {
   async createAvatarFromUrl(userId: string, photoUrl: string) {
     if (!userId) throw new Error('用户ID不存在');
 
-    // Generate avatar image
+    // Generate avatar image using image-to-image (reference photo passed via `image` param)
     const imgClient = new ImageGenerationClient(new Config());
-    const prompt = `${AVATAR_IMAGE_PROMPT}\n\nReference photo: ${photoUrl}`;
-    console.log('[Avatar] 开始生成虚拟形象图片...');
-    const imgResult = await imgClient.generate({ prompt, size: '1K', watermark: false });
+    console.log('[Avatar] 开始生成虚拟形象图片, 参考照片:', photoUrl);
+    const imgResult = await imgClient.generate({
+      prompt: AVATAR_IMAGE_PROMPT,
+      image: photoUrl,
+      size: '1K',
+      watermark: false,
+    });
     const imgHelper = imgClient.getResponseHelper(imgResult);
     if (!imgHelper.success || !imgHelper.imageUrls?.[0]) {
       console.error('[Avatar] 形象图片生成失败:', imgHelper.errorMessages);
