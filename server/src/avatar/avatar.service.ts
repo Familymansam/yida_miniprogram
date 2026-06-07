@@ -77,20 +77,24 @@ export class AvatarService {
     return this.uploadBuffer(buffer, fileName, contentType);
   }
 
-  async createAvatar(userId: string, file: Express.Multer.File) {
-    if (!userId) throw new Error('用户ID不存在');
-
-    // Step 1: Upload user photo to TOS
-    const userPhotoUrl = await this.uploadBuffer(
+  /** 仅上传用户照片到 TOS，快速返回 URL（避免 uploadFile 超时） */
+  async uploadUserPhoto(userId: string, file: Express.Multer.File): Promise<string> {
+    const url = await this.uploadBuffer(
       file.buffer,
       `avatars/user_photos/${userId}_${Date.now()}.jpg`,
       file.mimetype || 'image/jpeg',
     );
-    console.log('[Avatar] 用户照片上传完成:', userPhotoUrl);
+    console.log('[Avatar] 用户照片上传完成:', url);
+    return url;
+  }
 
-    // Step 2: Generate avatar image (1:1 ratio for faster generation)
+  /** 根据已上传的照片 URL 生成虚拟形象（通过 request 调用，超时更长） */
+  async createAvatarFromUrl(userId: string, photoUrl: string) {
+    if (!userId) throw new Error('用户ID不存在');
+
+    // Step 1: Generate avatar image
     const imgClient = new ImageGenerationClient(new Config());
-    const prompt = `${AVATAR_IMAGE_PROMPT}\n\nReference photo: ${userPhotoUrl}`;
+    const prompt = `${AVATAR_IMAGE_PROMPT}\n\nReference photo: ${photoUrl}`;
     console.log('[Avatar] 开始生成虚拟形象图片...');
     const imgResult = await imgClient.generate({ prompt, size: '1K', watermark: false });
     const imgHelper = imgClient.getResponseHelper(imgResult);
@@ -101,7 +105,7 @@ export class AvatarService {
     const avatarImageUrl = imgHelper.imageUrls[0];
     console.log('[Avatar] 形象图片生成完成:', avatarImageUrl);
 
-    // Step 3: Upload avatar image to TOS
+    // Step 2: Upload avatar image to TOS
     const finalImageUrl = await this.downloadAndUpload(
       avatarImageUrl,
       `avatars/static/${userId}_${Date.now()}.png`,
@@ -109,7 +113,7 @@ export class AvatarService {
     );
     console.log('[Avatar] 形象图片上传TOS完成:', finalImageUrl);
 
-    // Step 4: Generate idle video
+    // Step 3: Generate idle video
     const vidClient = new VideoGenerationClient(new Config());
     console.log('[Avatar] 开始生成待机视频...');
     const videoResult = await vidClient.videoGeneration(
@@ -122,7 +126,7 @@ export class AvatarService {
     const videoUrl = extractVideoUrl(await videoResult);
     console.log('[Avatar] 视频生成完成:', videoUrl);
 
-    // Step 5: Upload video to TOS
+    // Step 4: Upload video to TOS
     const finalVideoUrl = await this.downloadAndUpload(
       videoUrl,
       `avatars/videos/${userId}_idle_${Date.now()}.mp4`,
@@ -130,7 +134,7 @@ export class AvatarService {
     );
     console.log('[Avatar] 视频上传TOS完成:', finalVideoUrl);
 
-    // Step 6: Save to database
+    // Step 5: Save to database
     await getSupabaseClient()
       .from('users')
       .update({

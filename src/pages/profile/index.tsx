@@ -76,7 +76,7 @@ export default function ProfilePage() {
     fetchAvatar()
   })
 
-  // 上传照片并生成虚拟形象
+  // 上传照片并生成虚拟形象（两步：先快速上传照片，再调用生成接口）
   const handleCreateAvatar = async (sourceType: 'camera' | 'album') => {
     setShowActionSheet(false)
     try {
@@ -89,16 +89,34 @@ export default function ProfilePage() {
       if (!tempFilePath) return
 
       setGenerating(true)
-      setGenerateProgress("上传照片并生成虚拟形象中...")
 
-      // 直接上传照片到 avatar/create 接口
+      // Step 1: 快速上传照片到 TOS（uploadFile 短超时，仅上传）
+      setGenerateProgress("上传照片中...")
       const uploadRes = await Network.uploadFile({
-        url: '/api/avatar/create',
+        url: '/api/avatar/upload-photo',
         filePath: tempFilePath,
         name: 'file',
       })
-      console.log("生成形象结果:", uploadRes.data)
-      const resultData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
+      console.log("照片上传结果:", uploadRes.data)
+      const uploadData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
+
+      if (uploadData?.code !== 200 || !uploadData?.data?.photo_url) {
+        Taro.showToast({ title: uploadData?.msg || "照片上传失败", icon: "error" })
+        setGenerating(false)
+        setGenerateProgress("")
+        return
+      }
+      const photoUrl = uploadData.data.photo_url
+
+      // Step 2: 用照片 URL 调用生成接口（request 超时更长，支持 AI 生成等待）
+      setGenerateProgress("生成虚拟形象中...")
+      const createRes = await Network.request({
+        url: '/api/avatar/create',
+        method: 'POST',
+        data: { photo_url: photoUrl },
+      })
+      console.log("生成形象结果:", createRes.data)
+      const resultData = createRes.data
 
       if (resultData?.code === 200 && resultData?.data) {
         setAvatar(resultData.data)
