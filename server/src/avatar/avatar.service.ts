@@ -121,7 +121,7 @@ export class AvatarService {
         { type: 'image_url', image_url: { url: finalImageUrl } },
         { type: 'text', text: ACTION_PROMPTS['idle'] },
       ],
-      { model: 'doubao-seedance-1-5-pro-251215', ratio: '1:1' }
+      { model: 'doubao-seedance-2-0-260128', ratio: '1:1' }
     );
     const videoUrl = extractVideoUrl(await videoResult);
     console.log('[Avatar] 视频生成完成:', videoUrl);
@@ -172,7 +172,7 @@ export class AvatarService {
         { type: 'image_url', image_url: { url: user.avatar_image_url } },
         { type: 'text', text: ACTION_PROMPTS[action] },
       ],
-      { model: 'doubao-seedance-1-5-pro-251215', ratio: '1:1' }
+      { model: 'doubao-seedance-2-0-260128', ratio: '1:1' }
     );
     const videoUrl = extractVideoUrl(await videoResult);
     console.log(`[Avatar] 动作视频[${action}]生成完成:`, videoUrl);
