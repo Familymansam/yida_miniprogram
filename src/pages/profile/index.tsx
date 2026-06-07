@@ -89,38 +89,23 @@ export default function ProfilePage() {
       if (!tempFilePath) return
 
       setGenerating(true)
-      setGenerateProgress("上传照片中...")
+      setGenerateProgress("上传照片并生成虚拟形象中...")
 
-      // 上传照片到 TOS
+      // 直接上传照片到 avatar/create 接口
       const uploadRes = await Network.uploadFile({
-        url: '/api/clothes/upload',
+        url: '/api/avatar/create',
         filePath: tempFilePath,
         name: 'file',
       })
-      console.log("上传结果:", uploadRes.data)
-      const uploadData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
-      const imageUrl = uploadData?.data?.url
-      if (!imageUrl) {
-        Taro.showToast({ title: "上传失败", icon: "error" })
-        setGenerating(false)
-        return
-      }
+      console.log("生成形象结果:", uploadRes.data)
+      const resultData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
 
-      setGenerateProgress("生成虚拟形象中...")
-      // 调用后端生成虚拟形象
-      const genRes = await Network.request({
-        url: "/api/avatar/generate",
-        method: "POST",
-        data: { image_url: imageUrl },
-      })
-      console.log("生成形象结果:", genRes.data)
-
-      if (genRes.data?.code === 200 && genRes.data?.data) {
-        setAvatar(genRes.data.data)
-        setActiveAction(genRes.data.data.avatar_action || "idle")
+      if (resultData?.code === 200 && resultData?.data) {
+        setAvatar(resultData.data)
+        setActiveAction(resultData.data.avatar_action || "idle")
         Taro.showToast({ title: "形象生成成功", icon: "success" })
       } else {
-        Taro.showToast({ title: genRes.data?.msg || "生成失败", icon: "error" })
+        Taro.showToast({ title: resultData?.msg || "生成失败", icon: "error" })
       }
     } catch (err) {
       console.error("创建虚拟形象失败:", err)
