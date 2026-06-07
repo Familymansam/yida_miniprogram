@@ -1,13 +1,19 @@
-import { View, Text } from '@tarojs/components'
+import { View, Text, Video } from '@tarojs/components'
 import Taro, { useDidShow } from '@tarojs/taro'
 import { useState, useCallback } from 'react'
-import { Info } from 'lucide-react-taro'
+import { Info, Camera, ImagePlus, RefreshCw, Moon, BookOpen, Dumbbell, Smile } from 'lucide-react-taro'
 import { Network } from '@/network'
 import './index.css'
 
 interface WardrobeStats {
   total: number
   by_category: Record<string, number>
+}
+
+interface AvatarData {
+  avatar_image_url: string | null
+  avatar_video_url: string | null
+  avatar_action: string
 }
 
 const CATEGORY_CONFIG: Record<string, { label: string; sku: string }> = {
@@ -19,6 +25,13 @@ const CATEGORY_CONFIG: Record<string, { label: string; sku: string }> = {
   accessory: { label: "配饰", sku: "ACC" },
 }
 
+const ACTION_CONFIG = [
+  { key: "sleeping", label: "睡觉", Icon: Moon },
+  { key: "reading", label: "阅读", Icon: BookOpen },
+  { key: "yoga", label: "瑜伽", Icon: Dumbbell },
+  { key: "idle", label: "发呆", Icon: Smile },
+]
+
 export default function ProfilePage() {
   const [stats, setStats] = useState<WardrobeStats | null>(null)
   const [gender, setGender] = useState<string>("male")
@@ -26,6 +39,12 @@ export default function ProfilePage() {
   const [occupation, setOccupation] = useState<string>("professional")
   const [style, setStyle] = useState<string>("minimal")
   const [showAvatarInfo, setShowAvatarInfo] = useState(false)
+  const [avatar, setAvatar] = useState<AvatarData | null>(null)
+  const [generating, setGenerating] = useState(false)
+  const [generateProgress, setGenerateProgress] = useState("")
+  const [showActionSheet, setShowActionSheet] = useState(false)
+  const [activeAction, setActiveAction] = useState<string>("idle")
+  const [videoGenerating, setVideoGenerating] = useState(false)
 
   const fetchStats = useCallback(async () => {
     try {
@@ -39,9 +58,109 @@ export default function ProfilePage() {
     }
   }, [])
 
+  const fetchAvatar = useCallback(async () => {
+    try {
+      const res = await Network.request({ url: "/api/avatar" })
+      console.log("虚拟形象响应:", res.data)
+      if (res.data?.code === 200 && res.data?.data) {
+        setAvatar(res.data.data)
+        setActiveAction(res.data.data.avatar_action || "idle")
+      }
+    } catch (err) {
+      console.error("获取虚拟形象失败:", err)
+    }
+  }, [])
+
   useDidShow(() => {
     fetchStats()
+    fetchAvatar()
   })
+
+  // 上传照片并生成虚拟形象
+  const handleCreateAvatar = async (sourceType: 'camera' | 'album') => {
+    setShowActionSheet(false)
+    try {
+      const chooseRes = await Taro.chooseImage({
+        count: 1,
+        sizeType: ['compressed'],
+        sourceType: [sourceType],
+      })
+      const tempFilePath = chooseRes.tempFilePaths[0]
+      if (!tempFilePath) return
+
+      setGenerating(true)
+      setGenerateProgress("上传照片中...")
+
+      // 上传照片到 TOS
+      const uploadRes = await Network.uploadFile({
+        url: '/api/clothes/upload',
+        filePath: tempFilePath,
+        name: 'file',
+      })
+      console.log("上传结果:", uploadRes.data)
+      const uploadData = typeof uploadRes.data === 'string' ? JSON.parse(uploadRes.data) : uploadRes.data
+      const imageUrl = uploadData?.data?.url
+      if (!imageUrl) {
+        Taro.showToast({ title: "上传失败", icon: "error" })
+        setGenerating(false)
+        return
+      }
+
+      setGenerateProgress("生成虚拟形象中...")
+      // 调用后端生成虚拟形象
+      const genRes = await Network.request({
+        url: "/api/avatar/generate",
+        method: "POST",
+        data: { image_url: imageUrl },
+      })
+      console.log("生成形象结果:", genRes.data)
+
+      if (genRes.data?.code === 200 && genRes.data?.data) {
+        setAvatar(genRes.data.data)
+        setActiveAction(genRes.data.data.avatar_action || "idle")
+        Taro.showToast({ title: "形象生成成功", icon: "success" })
+      } else {
+        Taro.showToast({ title: genRes.data?.msg || "生成失败", icon: "error" })
+      }
+    } catch (err) {
+      console.error("创建虚拟形象失败:", err)
+      Taro.showToast({ title: "操作失败", icon: "error" })
+    } finally {
+      setGenerating(false)
+      setGenerateProgress("")
+    }
+  }
+
+  // 切换动作
+  const handleSwitchAction = async (action: string) => {
+    if (action === activeAction || videoGenerating) return
+
+    setVideoGenerating(true)
+    setActiveAction(action)
+
+    try {
+      const res = await Network.request({
+        url: "/api/avatar/action",
+        method: "POST",
+        data: { action },
+      })
+      console.log("切换动作结果:", res.data)
+
+      if (res.data?.code === 200 && res.data?.data) {
+        setAvatar(res.data.data)
+        Taro.showToast({ title: "动作切换成功", icon: "success", duration: 1000 })
+      } else {
+        Taro.showToast({ title: res.data?.msg || "切换失败", icon: "error" })
+        setActiveAction(avatar?.avatar_action || "idle")
+      }
+    } catch (err) {
+      console.error("切换动作失败:", err)
+      Taro.showToast({ title: "切换失败", icon: "error" })
+      setActiveAction(avatar?.avatar_action || "idle")
+    } finally {
+      setVideoGenerating(false)
+    }
+  }
 
   const currentMonth = new Date().getMonth() + 1
 
@@ -64,9 +183,43 @@ export default function ProfilePage() {
 
         {/* 虚拟人物展示区 */}
         <View className="inv-card relative overflow-hidden" style={{ height: "320px" }}>
-          <View className="w-full h-full bg-gray-100 flex items-center justify-center">
-            <Text className="block text-sm text-gray-400">虚拟人物形象</Text>
-          </View>
+          {avatar?.avatar_video_url ? (
+            <Video
+              src={avatar.avatar_video_url}
+              autoplay
+              loop
+              muted
+              controls={false}
+              showFullscreenBtn={false}
+              showPlayBtn={false}
+              showCenterPlayBtn={false}
+              enableProgressGesture={false}
+              objectFit="contain"
+              className="w-full h-full"
+            />
+          ) : avatar?.avatar_image_url ? (
+            <View className="w-full h-full bg-gray-50 flex items-center justify-center">
+              <Text className="block text-sm text-gray-400">视频生成中...</Text>
+            </View>
+          ) : generating ? (
+            <View className="w-full h-full bg-gray-50 flex items-center justify-center">
+              <View className="flex flex-col items-center gap-3">
+                <RefreshCw size={24} color="#999" className="animate-spin" />
+                <Text className="block text-sm text-gray-500">{generateProgress}</Text>
+              </View>
+            </View>
+          ) : (
+            <View
+              className="w-full h-full bg-gray-50 flex flex-col items-center justify-center gap-3"
+              onClick={() => setShowActionSheet(true)}
+            >
+              <View className="w-12 h-12 rounded-full border border-dashed border-gray-400 flex items-center justify-center">
+                <Camera size={20} color="#999" />
+              </View>
+              <Text className="block text-sm text-gray-500">点击创建虚拟人物</Text>
+            </View>
+          )}
+
           {/* Info 按钮 */}
           <View
             className="absolute bottom-3 right-3 w-8 h-8 bg-white border border-black rounded-sm flex items-center justify-center"
@@ -74,14 +227,75 @@ export default function ProfilePage() {
           >
             <Info size={16} color="#000" />
           </View>
-          <Text className="block sku-text absolute bottom-3 left-3">AVATAR-GENT-MIN-014</Text>
+          <Text className="block sku-text absolute bottom-3 left-3">
+            {avatar?.avatar_image_url ? "AVATAR-GEN-001" : "AVATAR-NONE"}
+          </Text>
           {showAvatarInfo && (
             <View className="absolute bottom-12 right-3 bg-white border border-black p-3 rounded-sm" style={{ width: "180px" }}>
-              <Text className="block text-xs">根据你的身份标签自动生成的虚拟模特，用于穿搭效果展示</Text>
+              <Text className="block text-xs">上传一张照片，AI将生成你的专属虚拟人物，可切换多种待机动作</Text>
             </View>
           )}
         </View>
+
+        {/* 动作切换按钮 */}
+        {avatar?.avatar_video_url && (
+          <View className="flex flex-row justify-center gap-4 mt-4">
+            {ACTION_CONFIG.map(({ key, label, Icon }) => (
+              <View
+                key={key}
+                className={`flex flex-col items-center gap-1 px-3 py-2 rounded-sm border ${activeAction === key ? "border-black bg-black" : "border-gray-300"}`}
+                onClick={() => handleSwitchAction(key)}
+              >
+                <Icon size={16} color={activeAction === key ? "#fff" : "#000"} />
+                <Text className="block text-xs font-semibold" style={{ color: activeAction === key ? "#fff" : "#000" }}>
+                  {videoGenerating && activeAction === key ? "..." : label}
+                </Text>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* 重新生成按钮 */}
+        {avatar?.avatar_image_url && !generating && (
+          <View
+            className="mt-3 py-3 border border-black rounded-sm flex flex-row items-center justify-center gap-2"
+            onClick={() => setShowActionSheet(true)}
+          >
+            <RefreshCw size={14} color="#000" />
+            <Text className="block text-xs font-semibold">重新生成虚拟人物</Text>
+          </View>
+        )}
       </View>
+
+      {/* ===== ActionSheet: 选择照片来源 ===== */}
+      {showActionSheet && (
+        <View className="action-sheet-mask" onClick={() => setShowActionSheet(false)}>
+          <View className="action-sheet" onClick={(e) => e.stopPropagation()}>
+            <View
+              className="action-sheet-item"
+              onClick={() => handleCreateAvatar("camera")}
+            >
+              <Camera size={18} color="#000" className="mr-3" />
+              <Text className="block text-sm font-semibold">拍照</Text>
+            </View>
+            <View className="border-t border-gray-200 mx-4" />
+            <View
+              className="action-sheet-item"
+              onClick={() => handleCreateAvatar("album")}
+            >
+              <ImagePlus size={18} color="#000" className="mr-3" />
+              <Text className="block text-sm font-semibold">从相册选择</Text>
+            </View>
+            <View className="border-t border-gray-200 mx-4" />
+            <View
+              className="action-sheet-item"
+              onClick={() => setShowActionSheet(false)}
+            >
+              <Text className="block text-sm text-gray-500">取消</Text>
+            </View>
+          </View>
+        </View>
+      )}
 
       {/* ===== 身份标签设置 ===== */}
       <View className="px-4 pb-6">
@@ -191,7 +405,6 @@ export default function ProfilePage() {
         <Text className="block subtitle-uppercase mb-4">WARDROBE STATS</Text>
 
         <View className="inv-card">
-          {/* 总件数 */}
           <View className="px-4 py-3 flex flex-row items-center justify-between">
             <Text className="block text-sm">总件数</Text>
             <View className="flex flex-row items-center gap-2">
@@ -215,7 +428,6 @@ export default function ProfilePage() {
             ))}
 
           <View className="border-t border-black mx-4" />
-          {/* 本月穿搭 */}
           <View className="px-4 py-3 flex flex-row items-center justify-between">
             <Text className="block text-sm">本月穿搭</Text>
             <View className="flex flex-row items-center gap-2">
@@ -229,14 +441,6 @@ export default function ProfilePage() {
 
       {/* ===== 操作区 ===== */}
       <View className="px-4 pb-8">
-        <View
-          className="w-full py-4 bg-black text-white text-sm font-semibold rounded-sm mb-3 flex items-center justify-center"
-          onClick={() => {
-            Taro.showToast({ title: "虚拟人物生成中...", icon: "loading", duration: 2000 })
-          }}
-        >
-          <Text className="block text-sm font-semibold text-white">重新生成虚拟人物</Text>
-        </View>
         <View
           className="w-full py-4 bg-white text-red-500 text-sm font-semibold rounded-sm border border-red-500 flex items-center justify-center"
           onClick={() => {
