@@ -12,7 +12,6 @@ interface WardrobeStats {
 
 interface AvatarData {
   avatar_image_url: string | null
-  avatar_face_url: string | null
 }
 
 const CATEGORY_CONFIG: Record<string, { label: string; sku: string }> = {
@@ -97,8 +96,8 @@ export default function ProfilePage() {
       }
       const photoUrl = uploadData.data.photo_url
 
-      // Step 2: 生成写实全身照
-      setGenerateProgress("生成写实形象中...")
+      // Step 2: 用照片 URL 调用生成接口
+      setGenerateProgress("生成虚拟形象中...")
       const createRes = await Network.request({
         url: '/api/avatar/create',
         method: 'POST',
@@ -124,9 +123,6 @@ export default function ProfilePage() {
 
   const currentMonth = new Date().getMonth() + 1
 
-  // 是否有完整形象（身体+面部）
-  const hasFullAvatar = avatar?.avatar_image_url && avatar?.avatar_face_url
-
   return (
     <View className="min-h-screen bg-white pb-16">
       {/* ===== 用户信息区 ===== */}
@@ -144,36 +140,14 @@ export default function ProfilePage() {
           </View>
         </View>
 
-        {/* 虚拟人物展示区 - 方案C: 写实身体 + 卡通头像叠加 */}
+        {/* 虚拟人物展示区 */}
         <View className="inv-card relative overflow-hidden" style={{ height: "320px" }}>
-          {hasFullAvatar ? (
-            <View className="w-full h-full relative">
-              {/* 底层: 写实全身照 */}
-              <Image
-                src={avatar.avatar_image_url!}
-                mode="aspectFit"
-                className="w-full h-full"
-              />
-              {/* 顶层: 卡通头像叠加在头部区域 */}
-              <View
-                style={{
-                  position: 'absolute',
-                  top: '2%',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  width: '38%',
-                  height: '32%',
-                  overflow: 'hidden',
-                  borderRadius: '50%',
-                }}
-              >
-                <Image
-                  src={avatar.avatar_face_url!}
-                  mode="aspectFit"
-                  style={{ width: '100%', height: '100%' }}
-                />
-              </View>
-            </View>
+          {avatar?.avatar_image_url ? (
+            <Image
+              src={avatar.avatar_image_url}
+              mode="aspectFit"
+              className="w-full h-full"
+            />
           ) : generating ? (
             <View className="w-full h-full bg-gray-50 flex items-center justify-center">
               <View className="flex flex-col items-center gap-3">
@@ -201,17 +175,17 @@ export default function ProfilePage() {
             <Info size={16} color="#000" />
           </View>
           <Text className="block sku-text absolute bottom-3 left-3">
-            {hasFullAvatar ? "AVATAR-GEN-001" : "AVATAR-NONE"}
+            {avatar?.avatar_image_url ? "AVATAR-GEN-001" : "AVATAR-NONE"}
           </Text>
           {showAvatarInfo && (
             <View className="absolute bottom-12 right-3 bg-white border border-black p-3 rounded-sm" style={{ width: "180px" }}>
-              <Text className="block text-xs">上传一张照片，AI将生成写实身体+卡通面部的专属虚拟人物</Text>
+              <Text className="block text-xs">上传一张照片，AI将生成你的专属卡通风格虚拟人物形象</Text>
             </View>
           )}
         </View>
 
         {/* 重新生成按钮 */}
-        {hasFullAvatar && !generating && (
+        {avatar?.avatar_image_url && !generating && (
           <View
             className="mt-3 py-3 border border-black rounded-sm flex flex-row items-center justify-center gap-2"
             onClick={() => setShowActionSheet(true)}
